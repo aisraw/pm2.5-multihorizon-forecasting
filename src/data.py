@@ -1,5 +1,6 @@
 import numpy as np
 import pandas as pd
+from sklearn.preprocessing import MinMaxScaler
 
 DEG = {"N":0, "NNE":22.5, "NE":45, "ENE":67.5, "E":90, "ESE":112.5, "SE":135,
        "SSE":157.5, "S":180, "SSW":202.5, "SW":225, "WSW":247.5, "W":270,
@@ -10,11 +11,9 @@ def load_clean(path):
     df = pd.read_csv(path)
     df["timestamp"] = pd.to_datetime(df[["year", "month", "day", "hour"]])
 
-    # RH from temp + dew point (Magnus formula)
     T, Td = df["TEMP"], df["DEWP"]
     df["RH"] = 100 * np.exp(17.625 * Td / (243.04 + Td)) / np.exp(17.625 * T / (243.04 + T))
 
-    # wind direction: text -> degree -> sin/cos
     rad = np.deg2rad(df["wd"].map(DEG))
     df["wd_sin"], df["wd_cos"] = np.sin(rad), np.cos(rad)
 
@@ -26,8 +25,20 @@ def load_clean(path):
 
 
 def split(df):
-    # 2026 = hold-out test
     train = df[df.timestamp < "2025-01-01"]
     val = df[(df.timestamp >= "2025-01-01") & (df.timestamp < "2026-01-01")]
     test = df[df.timestamp >= "2026-01-01"]
     return train, val, test
+
+
+def fit_scalers(train, feats):
+    """Scalers fit on TRAIN only (no leakage)."""
+    xs = MinMaxScaler().fit(train[feats].values)
+    ys = MinMaxScaler().fit(train[["pm25"]].values)
+    return xs, ys
+
+
+def scale_frame(df, feats, xs):
+    out = df.copy()
+    out[feats] = xs.transform(df[feats].values)
+    return out

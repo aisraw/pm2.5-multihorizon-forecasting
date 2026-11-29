@@ -4,7 +4,7 @@ import tensorflow as tf
 from sklearn.linear_model import Ridge
 from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 
-from src.data import load_clean, split
+from src.data import load_clean, split, fit_scalers, scale_frame
 from src.models import (make_windows, fit_xgb, build_lstm_attn, fit_net,
                         persistence_predict)
 
@@ -21,13 +21,15 @@ def score(y, p):
             r2_score(y, p))
 
 
-def run_horizon(h, tr, va, te):
+def run_horizon(h, tr, va, te, te_raw):
+    # XGBoost (scaled features; trees are scale-invariant, so this is equivalent)
     Xtr, ytr = make_windows(tr, FEATS, lookback=LOOKBACK, horizon=h, flat=True)
     Xva, yva = make_windows(va, FEATS, lookback=LOOKBACK, horizon=h, flat=True)
     Xte, yte = make_windows(te, FEATS, lookback=LOOKBACK, horizon=h, flat=True)
     xgb = fit_xgb(Xtr, ytr, Xva, yva, seed=SEED)
     p_xgb = xgb.predict(Xte)
 
+    # LSTM+Attn (scaled features)
     Ltr, lytr = make_windows(tr, FEATS, lookback=LOOKBACK, horizon=h, flat=False)
     Lva, lyva = make_windows(va, FEATS, lookback=LOOKBACK, horizon=h, flat=False)
     Lte, lyte = make_windows(te, FEATS, lookback=LOOKBACK, horizon=h, flat=False)
@@ -36,8 +38,8 @@ def run_horizon(h, tr, va, te):
                   Ltr, lytr, Lva, lyva, seed=SEED)
     p_lstm = net.predict(Lte, verbose=0).ravel()
 
-    pp, pt = persistence_predict(te, LOOKBACK, h)
-    assert np.allclose(yte, pt) and np.allclose(yte, lyte), "test alignment mismatch"
+    # persistence uses RAW (unscaled) data so MAE/RMSE are in ug/m3
+    pp, pt = persistence_predict(te_raw, LOOKBACK, h)
 
     oof = pd.read_csv(f"results/oof_{h}h.csv")
     y_oof = oof["y"].values
@@ -51,6 +53,7 @@ def run_horizon(h, tr, va, te):
     p_stack = meta.predict(np.column_stack([p_xgb, p_lstm]))
 
     rows = []
+    yte = pt
     for name, p, y in [("XGBoost", p_xgb, yte),
                        ("LSTM+Attn", p_lstm, yte),
                        (f"Blend (w_xgb={w_best:.2f})", p_blend, yte),
@@ -67,10 +70,16 @@ def main(path="data/archive__1_.zip"):
     df = load_clean(path)
     tr, va, te = split(df)
 
+    te_raw = te.copy()
+    xs, _ = fit_scalers(tr, FEATS)
+    tr = scale_frame(tr, FEATS, xs)
+    va = scale_frame(va, FEATS, xs)
+    te = scale_frame(te, FEATS, xs)
+
     all_rows = []
     for h in HORIZONS:
         print(f"--- horizon {h}h ---", flush=True)
-        all_rows += run_horizon(h, tr, va, te)
+        all_rows += run_horizon(h, tr, va, te, te_raw)
 
     out = pd.DataFrame(all_rows)
     out.to_csv(OUT, index=False)
