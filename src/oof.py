@@ -70,6 +70,7 @@ def main(horizon, path="data/archive__1_.zip"):
         net = fit_net(build_lstm_attn(24, len(FEATS)), La, lya, Lv, lyv, seed=SEED)
         p_lstm_s = net.predict(Lp, verbose=0).ravel()
         p_lstm = ys.inverse_transform(p_lstm_s.reshape(-1, 1)).ravel()
+        p_lstm = np.clip(p_lstm, 0, None)
 
         assert np.allclose(yp, ys.inverse_transform(lyp.reshape(-1, 1)).ravel(), atol=1e-3), \
             "target mismatch between XGB and LSTM windows"
