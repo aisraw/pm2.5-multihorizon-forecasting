@@ -1,16 +1,19 @@
 import numpy as np
 import pandas as pd
 import tensorflow as tf
-from sklearn.metrics import mean_absolute_error
+from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 
 from src.data import load_clean, split, fit_scalers, scale_frame
-from src.models import make_windows, build_lstm_attn, fit_net
+from src.models import (make_windows, build_lstm, build_lstm_attn,
+                        build_lstm_transformer, fit_net)
 
 FEATS = ["pm25", "temp", "RH", "rain", "wind", "pressure", "wd_sin", "wd_cos"]
 LOOKBACK = 24
 HORIZONS = [1, 3, 6]
 SEEDS = [42, 43, 44]
-OUT = "results/seed_variance.csv"
+ARCH = {"LSTM": build_lstm, "LSTM+Attn": build_lstm_attn,
+        "LSTM+Transformer": build_lstm_transformer}
+OUT = "results/deep_scaled_seeds.csv"
 
 
 def scaled_frame(d, xs, ys):
@@ -31,25 +34,32 @@ def main(path="data/archive__1_.zip"):
                                  horizon=h, flat=False)
         Lva, lyva = make_windows(va, FEATS, target="y_s", lookback=LOOKBACK,
                                  horizon=h, flat=False)
-        Lte, lyte = make_windows(te, FEATS, target="y_s", lookback=LOOKBACK,
-                                 horizon=h, flat=False)
-        _, yte_raw = make_windows(raw_te, FEATS, lookback=LOOKBACK,
-                                  horizon=h, flat=True)
+        Lte, _ = make_windows(te, FEATS, target="y_s", lookback=LOOKBACK,
+                              horizon=h, flat=False)
+        _, y_raw = make_windows(raw_te, FEATS, lookback=LOOKBACK,
+                                horizon=h, flat=True)
 
-        for seed in SEEDS:
-            tf.keras.backend.clear_session()
-            net = fit_net(build_lstm_attn(LOOKBACK, len(FEATS)),
-                          Ltr, lytr, Lva, lyva, seed=seed)
-            p = ys.inverse_transform(net.predict(Lte, verbose=0).reshape(-1, 1)).ravel()
-            p = np.clip(p, 0, None)
-            mae = mean_absolute_error(yte_raw, p)
-            rows.append({"h": h, "seed": seed, "LSTM+Attn_MAE": mae})
-            print(f"h={h} seed={seed} MAE={mae:.3f}", flush=True)
+        for name, builder in ARCH.items():
+            for seed in SEEDS:
+                tf.keras.backend.clear_session()
+                net = fit_net(builder(LOOKBACK, len(FEATS)),
+                              Ltr, lytr, Lva, lyva, seed=seed)
+                p = ys.inverse_transform(
+                    net.predict(Lte, verbose=0).reshape(-1, 1)).ravel()
+                p = np.clip(p, 0, None)
+                rows.append({"h": h, "model": name, "seed": seed,
+                             "MAE": mean_absolute_error(y_raw, p),
+                             "RMSE": mean_squared_error(y_raw, p) ** 0.5,
+                             "R2": r2_score(y_raw, p)})
+                print(f"h={h} {name} seed={seed} MAE={rows[-1]['MAE']:.3f}", flush=True)
 
     out = pd.DataFrame(rows)
     out.to_csv(OUT, index=False)
-    summary = out.groupby("h")["LSTM+Attn_MAE"].agg(["mean", "std", "min", "max"]).round(3)
-    print("\n", summary.to_string())
+    summ = out.groupby(["h", "model"]).agg(
+        MAE_mean=("MAE", "mean"), MAE_std=("MAE", "std"),
+        RMSE_mean=("RMSE", "mean"), RMSE_std=("RMSE", "std"),
+        R2_mean=("R2", "mean"), R2_std=("R2", "std")).round(3)
+    print("\n", summ.to_string())
 
 
 if __name__ == "__main__":
