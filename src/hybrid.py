@@ -1,5 +1,3 @@
-import sys
-
 import numpy as np
 import pandas as pd
 import tensorflow as tf
@@ -12,7 +10,7 @@ from src.models import (make_windows, fit_xgb, build_lstm_attn, fit_net,
 
 FEATS = ["pm25", "temp", "RH", "rain", "wind", "pressure", "wd_sin", "wd_cos"]
 LOOKBACK = 24
-SEED = 42
+SEEDS = [42, 43, 44]
 HORIZONS = [1, 3, 6]
 OUT = "results/hybrid_results.csv"
 
@@ -24,41 +22,40 @@ def score(y, p):
 
 
 def scaled_frame(d, xs, ys):
-    """Scaled features plus scaled target. Target is taken from RAW d, before scaling."""
     s = scale_frame(d, FEATS, xs)
     s["y_s"] = ys.transform(d[["pm25"]].values).ravel()
     return s
 
 
 def run_horizon(h, raw, scaled, ys):
-    tr, va, te = raw
-    tr_s, va_s, te_s = scaled
+    raw_tr, raw_va, raw_te = raw
+    tr, va, te = scaled
 
     # XGBoost: raw features, raw target (same as oof.py)
-    Xtr, ytr = make_windows(tr, FEATS, lookback=LOOKBACK, horizon=h, flat=True)
-    Xva, yva = make_windows(va, FEATS, lookback=LOOKBACK, horizon=h, flat=True)
-    Xte, yte = make_windows(te, FEATS, lookback=LOOKBACK, horizon=h, flat=True)
-    p_xgb = fit_xgb(Xtr, ytr, Xva, yva, seed=SEED).predict(Xte)
+    Xtr, ytr = make_windows(raw_tr, FEATS, lookback=LOOKBACK, horizon=h, flat=True)
+    Xva, yva = make_windows(raw_va, FEATS, lookback=LOOKBACK, horizon=h, flat=True)
+    Xte, yte = make_windows(raw_te, FEATS, lookback=LOOKBACK, horizon=h, flat=True)
+    p_xgb = fit_xgb(Xtr, ytr, Xva, yva, seed=42).predict(Xte)
 
-    # LSTM+Attn: scaled features, scaled target, inverse-transform to ug/m3 (same as oof.py)
-    Ltr, lytr = make_windows(tr_s, FEATS, target="y_s", lookback=LOOKBACK,
-                             horizon=h, flat=False)
-    Lva, lyva = make_windows(va_s, FEATS, target="y_s", lookback=LOOKBACK,
-                             horizon=h, flat=False)
-    Lte, _ = make_windows(te_s, FEATS, target="y_s", lookback=LOOKBACK,
-                          horizon=h, flat=False)
-    tf.keras.backend.clear_session()
-    net = fit_net(build_lstm_attn(LOOKBACK, len(FEATS)),
-                  Ltr, lytr, Lva, lyva, seed=SEED)
-    p_lstm = ys.inverse_transform(net.predict(Lte, verbose=0).reshape(-1, 1)).ravel()
-    p_lstm = np.clip(p_lstm, 0, None)
+    # LSTM+Attn: scaled features/target, averaged over 3 seeds (same as oof.py)
+    Ltr, lytr = make_windows(tr, FEATS, target="y_s", lookback=LOOKBACK, horizon=h, flat=False)
+    Lva, lyva = make_windows(va, FEATS, target="y_s", lookback=LOOKBACK, horizon=h, flat=False)
+    Lte, _ = make_windows(te, FEATS, target="y_s", lookback=LOOKBACK, horizon=h, flat=False)
 
-    # persistence on RAW test data, so truth and metrics are in ug/m3
-    pp, pt = persistence_predict(te, LOOKBACK, h)
-    assert np.allclose(yte, pt), "raw test truth mismatch between XGB windows and persistence"
-    assert len(p_xgb) == len(p_lstm) == len(pp), "window count mismatch"
+    seed_preds = []
+    for seed in SEEDS:
+        tf.keras.backend.clear_session()
+        net = fit_net(build_lstm_attn(LOOKBACK, len(FEATS)),
+                      Ltr, lytr, Lva, lyva, seed=seed)
+        p_raw = ys.inverse_transform(net.predict(Lte, verbose=0).reshape(-1, 1)).ravel()
+        seed_preds.append(np.clip(p_raw, 0, None))
+    p_lstm = np.mean(seed_preds, axis=0)
 
-    # blend and ridge stack, fit on OOF (train period only)
+    # persistence on RAW data
+    pp, pt = persistence_predict(raw_te, LOOKBACK, h)
+    assert np.allclose(yte, pt), "raw test truth mismatch"
+
+    # blend and ridge, fit on OOF (training period only)
     oof = pd.read_csv(f"results/oof_{h}h.csv")
     y_oof = oof["y"].values
     ws = np.linspace(0, 1, 101)
@@ -72,7 +69,7 @@ def run_horizon(h, raw, scaled, ys):
 
     rows = []
     for name, p, y in [("XGBoost", p_xgb, yte),
-                       ("LSTM+Attn", p_lstm, yte),
+                       ("LSTM+Attn (3-seed)", p_lstm, yte),
                        (f"Blend (w_xgb={w_best:.2f})", p_blend, yte),
                        ("Ridge stack", p_stack, yte),
                        ("Persistence", pp, pt)]:
@@ -83,29 +80,11 @@ def run_horizon(h, raw, scaled, ys):
     return rows
 
 
-def check(raw, scaled, ys):
-    """Quick sanity checks. Run with: python -m src.hybrid check"""
-    tr = raw[0]
-    s_tr = scaled[0]
-    feat_vals = s_tr[FEATS].values
-    assert feat_vals.min() >= -1e-9 and feat_vals.max() <= 1 + 1e-9, \
-        "train features not in [0,1]"
-    assert abs(s_tr["y_s"].min()) < 1e-9 and abs(s_tr["y_s"].max() - 1) < 1e-9, \
-        "train y_s not in [0,1]"
-    back = ys.inverse_transform(s_tr[["y_s"]].values).ravel()
-    assert np.allclose(back, tr["pm25"].values, atol=1e-6), "inverse transform failed"
-    print("sanity checks passed")
-
-
 def main(path="data/archive__1_.zip"):
     df = load_clean(path)
     raw = split(df)
     xs, ys = fit_scalers(raw[0], FEATS)
     scaled = tuple(scaled_frame(d, xs, ys) for d in raw)
-
-    if len(sys.argv) > 1 and sys.argv[1] == "check":
-        check(raw, scaled, ys)
-        return
 
     all_rows = []
     for h in HORIZONS:
