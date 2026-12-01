@@ -8,13 +8,15 @@ import pandas as pd
 import tensorflow as tf
 
 tf.config.experimental.enable_op_determinism()
+tf.config.threading.set_inter_op_parallelism_threads(1)
+tf.config.threading.set_intra_op_parallelism_threads(1)
 
 from src.data import load_clean, fit_scalers, scale_frame
 from src.models import make_windows, fit_xgb, build_lstm_attn, fit_net
 
 FEATS = ["pm25", "temp", "RH", "rain", "wind", "pressure", "wd_sin", "wd_cos"]
 LOOKBACK = 24
-SEED = 42
+SEEDS = [42, 43, 44]
 
 FOLDS = [
     ("2023-06-30 23:59", "2023-07-01", "2023-12-31 23:59"),
@@ -42,14 +44,13 @@ def main(horizon, path="data/archive__1_.zip"):
         cut = int(len(tr) * 0.9)
         tr_fit, tr_val = tr.iloc[:cut], tr.iloc[cut:]
 
-        # ---- XGBoost: raw features, raw target ----
-        Xa, ya = make_windows(tr_fit, FEATS, lookback=24, horizon=horizon, flat=True)
-        Xv, yv = make_windows(tr_val, FEATS, lookback=24, horizon=horizon, flat=True)
-        Xp, yp = make_windows(pr, FEATS, lookback=24, horizon=horizon, flat=True)
-        xgb = fit_xgb(Xa, ya, Xv, yv, seed=SEED)
-        p_xgb = xgb.predict(Xp)
+        # XGBoost (raw features, raw target): seed 42 only (deterministic-ish)
+        Xa, ya = make_windows(tr_fit, FEATS, lookback=LOOKBACK, horizon=horizon, flat=True)
+        Xv, yv = make_windows(tr_val, FEATS, lookback=LOOKBACK, horizon=horizon, flat=True)
+        Xp, yp = make_windows(pr, FEATS, lookback=LOOKBACK, horizon=horizon, flat=True)
+        p_xgb = fit_xgb(Xa, ya, Xv, yv, seed=42).predict(Xp)
 
-        # ---- Deep: scaled features AND scaled target, fit on train_fit only ----
+        # LSTM+Attn (scaled features + scaled target), averaged over 3 seeds
         xs, ys = fit_scalers(tr_fit, FEATS)
 
         def scaled(d):
@@ -58,19 +59,24 @@ def main(horizon, path="data/archive__1_.zip"):
             return s
 
         tr_s, tv_s, pr_s = scaled(tr_fit), scaled(tr_val), scaled(pr)
+        La, lya = make_windows(tr_s, FEATS, target="y_s", lookback=LOOKBACK,
+                               horizon=horizon, flat=False)
+        Lv, lyv = make_windows(tv_s, FEATS, target="y_s", lookback=LOOKBACK,
+                               horizon=horizon, flat=False)
+        Lp, lyp = make_windows(pr_s, FEATS, target="y_s", lookback=LOOKBACK,
+                               horizon=horizon, flat=False)
 
-        La, lya = make_windows(tr_s, FEATS, target="y_s", lookback=24,
-                               horizon=horizon, flat=False)
-        Lv, lyv = make_windows(tv_s, FEATS, target="y_s", lookback=24,
-                               horizon=horizon, flat=False)
-        Lp, lyp = make_windows(pr_s, FEATS, target="y_s", lookback=24,
-                               horizon=horizon, flat=False)
+        seed_preds = []
+        for seed in SEEDS:
+            tf.keras.backend.clear_session()
+            net = fit_net(build_lstm_attn(LOOKBACK, len(FEATS)),
+                          La, lya, Lv, lyv, seed=seed)
+            p_s = net.predict(Lp, verbose=0).ravel()
+            p_raw = ys.inverse_transform(p_s.reshape(-1, 1)).ravel()
+            seed_preds.append(np.clip(p_raw, 0, None))
+            print(f"h={horizon} fold {train_end} seed {seed} done", flush=True)
 
-        tf.keras.backend.clear_session()
-        net = fit_net(build_lstm_attn(24, len(FEATS)), La, lya, Lv, lyv, seed=SEED)
-        p_lstm_s = net.predict(Lp, verbose=0).ravel()
-        p_lstm = ys.inverse_transform(p_lstm_s.reshape(-1, 1)).ravel()
-        p_lstm = np.clip(p_lstm, 0, None)
+        p_lstm = np.mean(seed_preds, axis=0)
 
         assert np.allclose(yp, ys.inverse_transform(lyp.reshape(-1, 1)).ravel(), atol=1e-3), \
             "target mismatch between XGB and LSTM windows"
