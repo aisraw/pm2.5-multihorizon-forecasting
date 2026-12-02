@@ -1,51 +1,13 @@
 import numpy as np
 import pandas as pd
-import tensorflow as tf
 from scipy import stats
-from sklearn.linear_model import Ridge
 
-from src.data import load_clean, split, fit_scalers, scale_frame
-from src.models import make_windows, fit_xgb, build_lstm_attn, fit_net
+from src.data import load_clean, split, fit_scalers
+from src.hybrid_core import predictions, scaled_frame
 
 FEATS = ["pm25", "temp", "RH", "rain", "wind", "pressure", "wd_sin", "wd_cos"]
-LOOKBACK = 24
-SEED = 42
 HORIZONS = [1, 3, 6]
 OUT = "results/dm_test.csv"
-
-
-def scaled_frame(d, xs, ys):
-    s = scale_frame(d, FEATS, xs)
-    s["y_s"] = ys.transform(d[["pm25"]].values).ravel()
-    return s
-
-
-def predictions(h, raw, scaled, ys):
-    raw_tr, raw_va, raw_te = raw
-    tr, va, te = scaled
-
-    Xtr, ytr = make_windows(raw_tr, FEATS, lookback=LOOKBACK, horizon=h, flat=True)
-    Xva, yva = make_windows(raw_va, FEATS, lookback=LOOKBACK, horizon=h, flat=True)
-    Xte, yte = make_windows(raw_te, FEATS, lookback=LOOKBACK, horizon=h, flat=True)
-    p_xgb = fit_xgb(Xtr, ytr, Xva, yva, seed=SEED).predict(Xte)
-
-    Ltr, lytr = make_windows(tr, FEATS, target="y_s", lookback=LOOKBACK, horizon=h, flat=False)
-    Lva, lyva = make_windows(va, FEATS, target="y_s", lookback=LOOKBACK, horizon=h, flat=False)
-    Lte, _ = make_windows(te, FEATS, target="y_s", lookback=LOOKBACK, horizon=h, flat=False)
-    tf.keras.backend.clear_session()
-    net = fit_net(build_lstm_attn(LOOKBACK, len(FEATS)), Ltr, lytr, Lva, lyva, seed=SEED)
-    p_lstm = np.clip(ys.inverse_transform(net.predict(Lte, verbose=0).reshape(-1, 1)).ravel(), 0, None)
-
-    oof = pd.read_csv(f"results/oof_{h}h.csv")
-    ws = np.linspace(0, 1, 101)
-    maes = [np.mean(np.abs(oof["y"] - (w * oof["p_xgb"] + (1 - w) * oof["p_lstm"]))) for w in ws]
-    w_best = float(ws[int(np.argmin(maes))])
-    p_blend = w_best * p_xgb + (1 - w_best) * p_lstm
-
-    meta = Ridge(alpha=1.0).fit(oof[["p_xgb", "p_lstm"]].values, oof["y"].values)
-    p_ridge = meta.predict(np.column_stack([p_xgb, p_lstm]))
-
-    return yte, p_xgb, p_blend, p_ridge, w_best
 
 
 def dm_test(y, p_base, p_alt, h):
@@ -55,7 +17,6 @@ def dm_test(y, p_base, p_alt, h):
     T = len(d)
     dbar = d.mean()
 
-    # Newey-West long-run variance, lag = h-1 (h-step-ahead overlap)
     L = max(h - 1, 0)
     gamma0 = np.sum((d - dbar) ** 2) / T
     lrv = gamma0
@@ -79,9 +40,11 @@ def main(path="data/archive__1_.zip"):
     rows = []
     for h in HORIZONS:
         print(f"--- horizon {h}h ---", flush=True)
-        y, p_xgb, p_blend, p_ridge, w = predictions(h, raw, scaled, ys)
+        out_d = predictions(h, raw, scaled, ys)
+        y = out_d["y"]
+        p_xgb = out_d["p_xgb"]
 
-        for name, p in [("Blend", p_blend), ("Ridge", p_ridge)]:
+        for name, p in [("Blend", out_d["p_blend"]), ("Ridge", out_d["p_ridge"])]:
             stat, p_val, dbar = dm_test(y, p_xgb, p, h)
             verdict = ("alt better" if stat < 0 and p_val < 0.05
                        else "XGB better" if stat > 0 and p_val < 0.05
