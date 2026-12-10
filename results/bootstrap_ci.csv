@@ -1,7 +1,7 @@
 h,comparison,mean_diff,ci_low,ci_high,P(diff<0),improvement_significant,w_blend
-1,Blend - XGBoost,-0.0529,-0.0661,-0.0409,1.0,YES,0.56
-1,Ridge - XGBoost,-0.0202,-0.0375,-0.0029,0.989,YES,
-3,Blend - XGBoost,-0.107,-0.1179,-0.0966,1.0,YES,0.75
-3,Ridge - XGBoost,-0.1304,-0.1468,-0.1141,1.0,YES,
-6,Blend - XGBoost,-0.0988,-0.129,-0.0699,1.0,YES,0.48
-6,Ridge - XGBoost,-0.0171,-0.0472,0.0152,0.851,NO (CI crosses 0),
+1,Blend - XGBoost,-0.0416,-0.055,-0.03,1.0,YES,0.57
+1,Ridge - XGBoost,-0.0075,-0.0247,0.0093,0.806,NO (CI crosses 0),
+3,Blend - XGBoost,-0.1486,-0.1635,-0.1341,1.0,YES,0.63
+3,Ridge - XGBoost,-0.1587,-0.1806,-0.137,1.0,YES,
+6,Blend - XGBoost,-0.0719,-0.1056,-0.0392,1.0,YES,0.42
+6,Ridge - XGBoost,-0.0025,-0.0373,0.0338,0.546,NO (CI crosses 0),

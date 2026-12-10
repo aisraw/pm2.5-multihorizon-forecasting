@@ -31,13 +31,14 @@ def run_horizon(h, raw, scaled, ys):
     raw_tr, raw_va, raw_te = raw
     tr, va, te = scaled
 
-    # XGBoost: raw features, raw target (same as oof.py)
+    # XGBoost: raw features, raw target, averaged over 3 seeds
     Xtr, ytr = make_windows(raw_tr, FEATS, lookback=LOOKBACK, horizon=h, flat=True)
     Xva, yva = make_windows(raw_va, FEATS, lookback=LOOKBACK, horizon=h, flat=True)
     Xte, yte = make_windows(raw_te, FEATS, lookback=LOOKBACK, horizon=h, flat=True)
-    p_xgb = fit_xgb(Xtr, ytr, Xva, yva, seed=42).predict(Xte)
+    xgb_preds = [fit_xgb(Xtr, ytr, Xva, yva, seed=s).predict(Xte) for s in SEEDS]
+    p_xgb = np.mean(xgb_preds, axis=0)
 
-    # LSTM+Attn: scaled features/target, averaged over 3 seeds (same as oof.py)
+    # LSTM+Attn: scaled features/target, averaged over 3 seeds
     Ltr, lytr = make_windows(tr, FEATS, target="y_s", lookback=LOOKBACK, horizon=h, flat=False)
     Lva, lyva = make_windows(va, FEATS, target="y_s", lookback=LOOKBACK, horizon=h, flat=False)
     Lte, _ = make_windows(te, FEATS, target="y_s", lookback=LOOKBACK, horizon=h, flat=False)
@@ -55,7 +56,7 @@ def run_horizon(h, raw, scaled, ys):
     pp, pt = persistence_predict(raw_te, LOOKBACK, h)
     assert np.allclose(yte, pt), "raw test truth mismatch"
 
-    # blend and ridge, fit on OOF (training period only)
+    # blend and ridge, fitted on OOF (training period only)
     oof = pd.read_csv(f"results/oof_{h}h.csv")
     y_oof = oof["y"].values
     ws = np.linspace(0, 1, 101)
@@ -68,7 +69,7 @@ def run_horizon(h, raw, scaled, ys):
     p_stack = meta.predict(np.column_stack([p_xgb, p_lstm]))
 
     rows = []
-    for name, p, y in [("XGBoost", p_xgb, yte),
+    for name, p, y in [("XGBoost (3-seed)", p_xgb, yte),
                        ("LSTM+Attn (3-seed)", p_lstm, yte),
                        (f"Blend (w_xgb={w_best:.2f})", p_blend, yte),
                        ("Ridge stack", p_stack, yte),

@@ -1,7 +1,7 @@
 h,comparison,mean_loss_diff,DM_stat,p_value,verdict
-1,Blend vs XGBoost,-0.0583,-8.946,0.0,alt better
-1,Ridge vs XGBoost,-0.0376,-4.362,0.0,alt better
-3,Blend vs XGBoost,-0.0909,-13.686,0.0,alt better
-3,Ridge vs XGBoost,-0.1066,-10.5,0.0,alt better
-6,Blend vs XGBoost,-0.0749,-3.274,0.0011,alt better
-6,Ridge vs XGBoost,-0.0039,-0.149,0.8815,no sig diff
+1,Blend vs XGBoost,-0.0387,-5.935,0.0,alt better
+1,Ridge vs XGBoost,0.0014,0.16,0.8726,no sig diff
+3,Blend vs XGBoost,-0.1461,-14.85,0.0,alt better
+3,Ridge vs XGBoost,-0.1479,-10.603,0.0,alt better
+6,Blend vs XGBoost,-0.0875,-3.489,0.0005,alt better
+6,Ridge vs XGBoost,-0.0317,-1.139,0.2549,no sig diff
