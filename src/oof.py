@@ -44,13 +44,14 @@ def main(horizon, path="data/archive__1_.zip"):
         cut = int(len(tr) * 0.9)
         tr_fit, tr_val = tr.iloc[:cut], tr.iloc[cut:]
 
-        # XGBoost (raw features, raw target): seed 42 only (deterministic-ish)
+        # ---- XGBoost: raw features, raw target, 3-seed average ----
         Xa, ya = make_windows(tr_fit, FEATS, lookback=LOOKBACK, horizon=horizon, flat=True)
         Xv, yv = make_windows(tr_val, FEATS, lookback=LOOKBACK, horizon=horizon, flat=True)
         Xp, yp = make_windows(pr, FEATS, lookback=LOOKBACK, horizon=horizon, flat=True)
-        p_xgb = fit_xgb(Xa, ya, Xv, yv, seed=42).predict(Xp)
+        xgb_preds = [fit_xgb(Xa, ya, Xv, yv, seed=s).predict(Xp) for s in SEEDS]
+        p_xgb = np.mean(xgb_preds, axis=0)
 
-        # LSTM+Attn (scaled features + scaled target), averaged over 3 seeds
+        # ---- LSTM+Attn: scaled features and target, 3-seed average ----
         xs, ys = fit_scalers(tr_fit, FEATS)
 
         def scaled(d):
