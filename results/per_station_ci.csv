@@ -1,0 +1,37 @@
+station,h,comparison,mean_diff,ci_low,ci_high,significant
+Barisal,1,Blend - XGBoost,-0.0551,-0.0811,-0.0319,YES
+Barisal,1,Ridge stack - XGBoost,-0.0495,-0.0792,-0.0193,YES
+Chittagong,1,Blend - XGBoost,-0.0266,-0.0464,-0.0096,YES
+Chittagong,1,Ridge stack - XGBoost,-0.0234,-0.0526,0.0019,NO
+Dhaka,1,Blend - XGBoost,-0.1357,-0.1819,-0.0932,YES
+Dhaka,1,Ridge stack - XGBoost,-0.1142,-0.1748,-0.0597,YES
+Khulna,1,Blend - XGBoost,-0.0551,-0.0765,-0.0328,YES
+Khulna,1,Ridge stack - XGBoost,-0.0454,-0.0704,-0.0173,YES
+Rajshahi,1,Blend - XGBoost,-0.1207,-0.1531,-0.0837,YES
+Rajshahi,1,Ridge stack - XGBoost,-0.1307,-0.1809,-0.0858,YES
+Sylhet,1,Blend - XGBoost,-0.0527,-0.0718,-0.033,YES
+Sylhet,1,Ridge stack - XGBoost,-0.0375,-0.0621,-0.0129,YES
+Barisal,3,Blend - XGBoost,-0.1478,-0.1808,-0.118,YES
+Barisal,3,Ridge stack - XGBoost,-0.1607,-0.2013,-0.1204,YES
+Chittagong,3,Blend - XGBoost,-0.1077,-0.1297,-0.0844,YES
+Chittagong,3,Ridge stack - XGBoost,-0.1305,-0.1631,-0.0985,YES
+Dhaka,3,Blend - XGBoost,-0.2424,-0.2916,-0.1948,YES
+Dhaka,3,Ridge stack - XGBoost,-0.2674,-0.3348,-0.202,YES
+Khulna,3,Blend - XGBoost,-0.1926,-0.2278,-0.1593,YES
+Khulna,3,Ridge stack - XGBoost,-0.2077,-0.2528,-0.1622,YES
+Rajshahi,3,Blend - XGBoost,-0.1862,-0.2343,-0.1384,YES
+Rajshahi,3,Ridge stack - XGBoost,-0.1942,-0.256,-0.1297,YES
+Sylhet,3,Blend - XGBoost,-0.1059,-0.1372,-0.0744,YES
+Sylhet,3,Ridge stack - XGBoost,-0.1043,-0.1467,-0.0629,YES
+Barisal,6,Blend - XGBoost,-0.142,-0.2149,-0.069,YES
+Barisal,6,Ridge stack - XGBoost,-0.072,-0.1517,0.0064,NO
+Chittagong,6,Blend - XGBoost,-0.097,-0.1515,-0.0412,YES
+Chittagong,6,Ridge stack - XGBoost,-0.0479,-0.1143,0.0168,NO
+Dhaka,6,Blend - XGBoost,0.0525,-0.0448,0.1462,NO
+Dhaka,6,Ridge stack - XGBoost,0.1812,0.0772,0.2851,XGB better
+Khulna,6,Blend - XGBoost,-0.1539,-0.2303,-0.0724,YES
+Khulna,6,Ridge stack - XGBoost,-0.0193,-0.1023,0.065,NO
+Rajshahi,6,Blend - XGBoost,-0.0568,-0.1629,0.0438,NO
+Rajshahi,6,Ridge stack - XGBoost,-0.0058,-0.1108,0.0992,NO
+Sylhet,6,Blend - XGBoost,-0.021,-0.0862,0.0509,NO
+Sylhet,6,Ridge stack - XGBoost,-0.028,-0.0954,0.0429,NO

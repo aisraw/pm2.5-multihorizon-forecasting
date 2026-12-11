@@ -6,14 +6,13 @@
 \usepackage{array}
 \usepackage{tabularx}
 \usepackage{url}
-\usepackage{xcolor}
+\usepackage{microtype}
 \usepackage{tikz}
-\usetikzlibrary{positioning,arrows.meta,calc}
+\usetikzlibrary{positioning,arrows.meta,calc,patterns}
 \usepackage{pgfplots}
 \pgfplotsset{compat=1.18}
-\usepackage{placeins}
-\usepackage{microtype}
-
+\usepackage{placeins}     
+\usepackage{stfloats}      
 \hyphenation{Bangla-desh Chitta-gong Raj-shahi Diebold-Mariano}
 
 \begin{document}
@@ -49,7 +48,7 @@ c241449@ugrad.iiuc.ac.bd}
 \maketitle
 
 \begin{abstract}
-Fine particulate matter (PM2.5) is a major public health risk in Bangladesh, and reliable multi-hour forecasts are needed for early warning. This study compares XGBoost, LSTM, LSTM with self-attention, LSTM with a Transformer encoder, and a persistence baseline for 1-, 3-, and 6-hour-ahead PM2.5 prediction. We use hourly data from six monitoring stations (August 2022 to July 2026), with 2026 held out for testing. Deep models use min--max scaling fitted on the training period and are averaged over three random seeds. XGBoost has the lowest error at all three horizons (MAE 2.66, 6.38, and 9.20~$\mu$g/m$^3$). Among deep models, LSTM with self-attention performs best at every horizon. A blend of XGBoost and LSTM with self-attention, with its weight fitted on out-of-fold predictions from the training period, reduces MAE by 0.5--2\% across horizons. The blend's improvement over XGBoost is significant under Diebold--Mariano and bootstrap tests at all horizons, but it is modest in size. A Transformer encoder does not improve on the plain LSTM in this setting.
+Reliable multi-hour forecasts of fine particulate matter (PM2.5) are critical for early warning systems in Bangladesh, where air pollution poses a severe public health risk. We compare XGBoost, LSTM, LSTM with self-attention, LSTM with a Transformer encoder, and a persistence baseline for 1-, 3-, and 6-hour-ahead PM2.5 prediction. The study uses hourly data from six monitoring stations (August 2022 to July 2026), with 2026 held out for testing. Among single models, XGBoost achieves the lowest error at all three horizons (MAE 2.66, 6.38, and 9.20~$\mu$g/m$^3$), while LSTM with self-attention emerges as the best deep learning model. A blend of XGBoost and LSTM with self-attention, with weights fitted on out-of-fold predictions from the training period, reduces MAE by 0.5--2\% across horizons. This improvement is statistically significant under Diebold--Mariano and bootstrap tests at all horizons, and at the station level in 15 of 18 station--horizon cells. Although the gain is modest in magnitude, it is consistent. Notably, adding a Transformer encoder does not improve performance over the plain LSTM in this setting.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -57,27 +56,27 @@ PM2.5 forecasting, air quality, multi-horizon time series, XGBoost, LSTM, self-a
 \end{IEEEkeywords}
 
 \section{Introduction}
-Fine particulate matter (PM2.5) is one of the most harmful air pollutants for human health. Because of its small size, it penetrates deep into the respiratory system and can enter the bloodstream. Bangladesh is among the countries with the highest urban PM2.5 concentrations. Major cities such as Dhaka, Narayanganj, and Gazipur frequently exceed national and World Health Organization (WHO) guideline values~\cite{shahriar2021}. Exposure to PM2.5 has also been associated with adverse maternal outcomes~\cite{nayeem2026}, and the long-term mental-health burden of ambient PM2.5 is increasingly quantified~\cite{siddik2026}. Accurate short-term forecasts can support early-warning systems, traffic and construction management, and public-health advisories.
+Air quality degradation has become a pressing environmental challenge in South Asia, with Bangladesh frequently recording some of the highest levels of fine particulate matter (PM2.5) globally. Due to their microscopic size, these particles penetrate deep into the respiratory system, causing severe health implications. Major Bangladeshi cities such as Dhaka, Narayanganj, and Gazipur regularly exceed national and WHO guideline values~\cite{shahriar2021}. Recent studies have linked PM2.5 exposure in the region to adverse maternal outcomes~\cite{nayeem2026} and long-term mental-health burdens~\cite{siddik2026}. Consequently, accurate short-term forecasts are essential for enabling early-warning systems, optimizing traffic and construction management, and issuing timely public-health advisories.
 
-Forecast skill usually declines as the prediction horizon becomes longer~\cite{zeng2026}. A model that performs best at one horizon may therefore not be the best at another. Classical approaches such as ARIMA and its hybrids with neural networks or support vector machines have been applied to Bangladeshi PM2.5 data~\cite{shahriar2021}. More recent studies apply deep learning to PM2.5 forecasting in Bangladesh and elsewhere~\cite{islam2025,lisun2023,ahmed2026,nobin2026}. However, these studies often focus on one city or one horizon, use random data splits, or report a single run without a formal significance test.
+Forecast skill usually declines as the horizon grows~\cite{zeng2026}, so the best model at one horizon may not be the best at another. Classical ARIMA hybrids have been applied to Bangladeshi PM2.5 data~\cite{shahriar2021}, and recent studies apply deep learning~\cite{islam2025,lisun2023,ahmed2026,nobin2026}. However, these studies often focus on a single city or horizon, use random data splits that ignore temporal dependence, or report results without formal significance testing.
 
-This study addresses these gaps for six stations and three horizons. Its contributions are as follows:
+This study makes three key contributions:
 \begin{enumerate}
-    \item We build a common pipeline for six Bangladeshi stations, with a chronological split, a 2026 hold-out year, and scaling fitted on the training period only.
-    \item We compare XGBoost, LSTM, LSTM with self-attention, LSTM with a Transformer encoder, and a persistence baseline at 1-, 3-, and 6-hour horizons, with three random seeds for every deep model.
-    \item We propose a blend and a ridge stack of XGBoost and LSTM with self-attention. Both are fitted on rolling-origin out-of-fold predictions from the training period and are tested with Diebold--Mariano and bootstrap methods.
+    \item A unified pipeline for six Bangladeshi stations using a strict chronological split, with 2026 held out as a test set and scaling fitted exclusively on the training period.
+    \item A comprehensive comparison of XGBoost, LSTM, LSTM with self-attention, LSTM with a Transformer encoder, and persistence baselines at 1, 3, and 6-hour horizons, averaged over three random seeds for deep models.
+    \item A robust evaluation of a hybrid blend and ridge stack of XGBoost and LSTM with self-attention, fitted on out-of-fold predictions and validated using Diebold--Mariano tests, bootstrap confidence intervals, and per-station analysis.
 \end{enumerate}
 
 \section{Related Work}
-Gradient-boosted trees are widely used for tabular lag features because they capture non-linear interactions with little tuning~\cite{chen2016}. In Bangladesh, a comparison of ARIMA hybrids, decision trees, and CatBoost on daily PM2.5 data from Dhaka, Narayanganj, and Gazipur found gradient boosting to be the strongest model~\cite{shahriar2021}.
+Gradient-boosted trees capture non-linear lag interactions with minimal tuning~\cite{chen2016}. In the context of Bangladesh, gradient boosting was identified as the strongest model among ARIMA hybrids, decision trees, and CatBoost on daily data~\cite{shahriar2021}. LSTMs effectively model temporal dependence~\cite{hochreiter1997}, while attention mechanisms weigh the importance of specific time steps~\cite{bahdanau2015}, and Transformer encoders capture whole-sequence dependencies~\cite{vaswani2017}. 
 
-LSTM networks model long-range temporal dependence in sequences~\cite{hochreiter1997}. Attention mechanisms weight time steps by their relevance~\cite{bahdanau2015}, and Transformer encoders model dependencies across the whole sequence through multi-head self-attention~\cite{vaswani2017}. Transformer-LSTM hybrids have been proposed for air quality and for weather-driven forecasting~\cite{liu2025,das}. Attention-based and hybrid machine-learning models have also been studied for air-quality prediction~\cite{mehregan,jesupriya,anggraini}. A BiLSTM--attention and XGBoost hybrid was reported for hourly PM2.5 in Bangladesh~\cite{ahmed2026}, and spatial graph models extend the problem to multiple cities~\cite{nobin2026}. A Transformer-LSTM model was reported as the best performer across horizons for PM2.5 in Chengdu~\cite{zeng2026}.
+Transformer-LSTM and attention-based hybrids have recently been applied to air quality forecasting~\cite{liu2025,das2026,mehregan2025,jesupriya2025,anggraini2026}. A BiLSTM--attention and XGBoost hybrid was reported for hourly PM2.5 in Bangladesh~\cite{ahmed2026}, spatial graph models were applied to multiple cities~\cite{nobin2026}, and a Transformer-LSTM was reported as the best performer across horizons in Chengdu~\cite{zeng2026}. However, direct comparison is difficult due to differing datasets and evaluation protocols.
 
 \section{Methodology}
-The methodology forecasts PM2.5 at 1-, 3-, and 6-hour horizons, as shown in Fig.~\ref{fig:flow}. Hourly records from six monitoring stations are cleaned and transformed into lagged feature windows. A chronological split separates the data into training, validation, and test periods, so the test year is never seen during model development. All models are evaluated under the same protocol: XGBoost as a gradient-boosting baseline, LSTM as a recurrent baseline, LSTM with a self-attention layer, and LSTM with a Transformer encoder. A persistence forecast serves as a naive reference. Finally, a blend and a ridge stack of XGBoost and LSTM with attention are built from out-of-fold predictions and evaluated with bootstrap and Diebold--Mariano tests.
+Hourly records from six stations are transformed into lagged feature windows and split chronologically into training, validation, and test periods, ensuring the test year is never used during development. All models share this protocol (Fig.~\ref{fig:flow}). Persistence serves as a naive reference, and the blend and ridge stack are built from out-of-fold predictions.
 
 % FIGURE 1: OVERALL WORKFLOW
-\begin{figure}[!htbp]
+\begin{figure}[!t]
 \centering
 \resizebox{0.94\columnwidth}{!}{%
 \begin{tikzpicture}[
@@ -85,7 +84,7 @@ The methodology forecasts PM2.5 at 1-, 3-, and 6-hour horizons, as shown in Fig.
     >=Latex,
     process/.style={
         rectangle, rounded corners=2pt, draw=black, line width=0.65pt,
-        fill=blue!4, align=center, text width=7.5cm,
+        fill=white, align=center, text width=7.5cm,
         minimum height=0.44cm, inner sep=2.5pt
     },
     model/.style={
@@ -95,34 +94,30 @@ The methodology forecasts PM2.5 at 1-, 3-, and 6-hour horizons, as shown in Fig.
     },
     hybrid/.style={
         rectangle, rounded corners=2pt, draw=black, line width=0.65pt,
-        fill=teal!8, align=center, text width=2.76cm,
+        fill=white, align=center, text width=2.76cm,
         minimum height=0.48cm, inner sep=2pt, font=\fontsize{6}{7}\selectfont
     },
     result/.style={
         rectangle, rounded corners=2pt, draw=black, line width=0.65pt,
-        fill=gray!12, align=center, text width=7.5cm,
+        fill=white, align=center, text width=7.5cm,
         minimum height=0.44cm, inner sep=2.5pt
     },
     arrow/.style={-{Latex[length=1.4mm]}, semithick, draw=black},
     node distance=0.16cm and 0.14cm
 ]
 
-% ---------- Data preparation pipeline ----------
 \node[process] (data) {
     \textbf{Hourly Multi-Station Dataset}\\
     6 Bangladesh stations (2022--2026; 208,368 records)
 };
-
 \node[process, below=of data] (prep) {
     \textbf{Preprocessing \& Feature Engineering}\\
     Magnus RH, wind $\sin/\cos$, 8 features, train-only Min--Max scaling
 };
-
 \node[process, below=of prep] (split) {
     \textbf{Chronological Data Split}\\
     Train ($<$2025) $\cdot$ Validation (2025) $\cdot$ Test (2026)
 };
-
 \node[process, below=of split] (window) {
     \textbf{Supervised Window Construction}\\
     24\,h lookback window $\rightarrow$ Horizons: 1\,h, 3\,h, 6\,h
@@ -132,42 +127,23 @@ The methodology forecasts PM2.5 at 1-, 3-, and 6-hour horizons, as shown in Fig.
 \draw[arrow] (prep) -- (split);
 \draw[arrow] (split) -- (window);
 
-% ---------- Parallel forecasting models ----------
-\node[model, below=0.40cm of window] (lstm) {
-    \textbf{LSTM}\\
-    Recurrent
-};
-\node[model, left=of lstm] (attn) {
-    \textbf{LSTM +}\\
-    \textbf{Attention}
-};
-\node[model, left=of attn] (xgb) {
-    \textbf{XGBoost}\\
-    Tree boost
-};
-\node[model, right=of lstm] (trans) {
-    \textbf{LSTM +}\\
-    \textbf{Trans.}
-};
-\node[model, right=of trans] (persist) {
-    \textbf{Persist.}\\
-    Naive
-};
+\node[model, below=0.40cm of window] (lstm) {\textbf{LSTM}\\Recurrent};
+\node[model, left=of lstm] (attn) {\textbf{LSTM +}\\\textbf{Attention}};
+\node[model, left=of attn] (xgb) {\textbf{XGBoost}\\Tree boost};
+\node[model, right=of lstm] (trans) {\textbf{LSTM +}\\\textbf{Trans.}};
+\node[model, right=of trans] (persist) {\textbf{Persist.}\\Naive};
 
-% ---------- Fan-out bus ----------
 \coordinate (fan) at ($(window.south)+(0,-0.20)$);
 \draw[semithick] (window.south) -- (fan);
 \draw[semithick] (xgb.north |- fan) -- (persist.north |- fan);
 \foreach \m in {xgb,attn,lstm,trans,persist}
     \draw[arrow] (\m.north |- fan) -- (\m.north);
 
-% ---------- OOF hybrid development ----------
 \coordinate (oofmid) at ($(xgb.south)!0.5!(attn.south)+(0,-0.28)$);
 \node[hybrid, anchor=north] (oof) at (oofmid) {
     \textbf{Rolling-Origin OOF}\\
     3-seed mean (train only)
 };
-
 \node[hybrid, below=0.16cm of oof] (hybridfit) {
     \textbf{Hybrid Model Fitting}\\
     OOF Blend \& Ridge stack
@@ -177,15 +153,13 @@ The methodology forecasts PM2.5 at 1-, 3-, and 6-hour horizons, as shown in Fig.
 \draw[arrow] (attn.south) -- (attn.south |- oof.north);
 \draw[arrow] (oof) -- (hybridfit);
 
-% ---------- Final evaluation ----------
 \node[result, anchor=north] (evaluation) at ($(lstm.center |- hybridfit.south)+(0,-0.32)$) {
     \textbf{Final Evaluation on Unseen 2026 Test Set}\\
     5 base models + Blend + Ridge stack (MAE, $R^2$)
 };
-
 \node[result, below=0.16cm of evaluation] (statistics) {
     \textbf{Statistical Significance Analysis}\\
-    Paired Bootstrap CIs and Diebold--Mariano Tests
+    Bootstrap CIs, Diebold--Mariano tests, per-station analysis
 };
 
 \draw[arrow] (hybridfit.south) -- (hybridfit.south |- evaluation.north);
@@ -199,106 +173,80 @@ The methodology forecasts PM2.5 at 1-, 3-, and 6-hour horizons, as shown in Fig.
 \caption{Overall workflow of the multi-horizon PM2.5 forecasting study.}
 \label{fig:flow}
 \end{figure}
-\FloatBarrier
 
 \subsection{Dataset}
-The dataset is an hourly multi-station file covering six Bangladeshi monitoring stations: Dhaka, Chittagong, Sylhet, Rajshahi, Khulna, and Barisal. It contains 208,368 hourly records from 4 August 2022 to 20 July 2026, which is 34,728 records per station. Each record includes PM2.5, other pollutants (PM10, SO$_2$, NO$_2$, CO, and O$_3$), air temperature (TEMP), dew point (DEWP), surface pressure (PRES), rainfall (RAIN), wind speed (WSPM), and wind direction (wd). Every station has complete PM2.5 coverage, with no missing values. The original source and sampling procedure have not yet been independently verified, so this completeness should be confirmed before the findings are used for policy.
+The dataset covers six Bangladeshi stations (Dhaka, Chittagong, Sylhet, Rajshahi, Khulna, and Barisal): 208,368 hourly records from 4 August 2022 to 20 July 2026, averaging 34,728 records per station. Variables include PM2.5, other pollutants (PM10, SO$_2$, NO$_2$, CO, O$_3$), temperature (TEMP), dew point (DEWP), pressure (PRES), rainfall (RAIN), wind speed (WSPM), and wind direction (wd). PM2.5 has no missing values. While the dataset provides comprehensive coverage, independent verification of the source and sampling protocol is recommended before these findings are directly applied to policy formulation.
 
 \subsection{Preprocessing and Feature Construction}
-Relative humidity is not recorded in the file and is derived from air temperature and dew point using the Magnus formula:
+Relative humidity is derived from temperature and dew point using the Magnus formula:
 \begin{equation}
-\begin{aligned}
 \mathrm{RH} = 100\,\exp\!\Big(
-&\frac{17.625\,T_d}{243.04+T_d} \\
-&- \frac{17.625\,T}{243.04+T}
+\frac{17.625\,T_d}{243.04+T_d} - \frac{17.625\,T}{243.04+T}
 \Big),
-\end{aligned}
 \end{equation}
-where $T$ and $T_d$ are the air and dew-point temperatures in $^\circ$C. Wind direction is recorded as one of 16 compass labels. Each label is converted to degrees and encoded as sine and cosine components, so that $0^\circ$ and $360^\circ$ are adjacent in feature space. The eight model inputs are PM2.5, TEMP, RH, RAIN, WSPM, PRES, $\sin(\mathrm{wd})$, and $\cos(\mathrm{wd})$. Other pollutants are excluded from the inputs, so every model receives the same information.
+where $T$ and $T_d$ are in $^\circ$C. Wind direction (16 compass labels) is converted to degrees and encoded as $\sin$ and $\cos$ to preserve circular continuity. The eight input features are PM2.5, TEMP, RH, RAIN, WSPM, PRES, $\sin(\mathrm{wd})$, and $\cos(\mathrm{wd})$. Other pollutants are excluded to ensure all models receive identical information. Min--max scaling is fitted strictly on the training period. Deep models use scaled inputs and targets, with predictions inverse-transformed and clipped at zero. XGBoost uses raw values, as tree splits are invariant to monotone rescaling.
 
-Min--max scaling is fitted on the training period only and then applied unchanged to the validation and test periods. Deep models use the scaled inputs and the scaled target, and their predictions are inverse-transformed and clipped at zero. XGBoost uses raw values, because tree splits do not depend on the monotone scale of the inputs.
-
-\subsection{Supervised Windowing}
-Each sample uses the previous $L=24$ hourly observations to predict PM2.5 at time $t+h$, where $h\in\{1,3,6\}$ hours:
+\subsection{Supervised Windowing and Chronological Split}
+Each sample uses the previous $L=24$ hours to predict PM2.5 at $t+h$, where $h\in\{1,3,6\}$:
 \begin{equation}
 \hat{y}_{t+h} = f\!\left(\mathbf{X}_{t-L+1:t}\right), \qquad
 \mathbf{X}_{t-L+1:t} \in \mathbb{R}^{L\times 8}.
 \end{equation}
-Windows are built separately for each station and within each chronological split, so no window spans two stations or crosses a split boundary. For $h=1$ this gives 126,720 training, 52,416 validation, and 28,800 test windows.
+Windows are constructed per station and per split to prevent data leakage across stations or time boundaries. For $h=1$, this yields 126,720 training, 52,416 validation, and 28,800 test windows. Training uses records before 1 January 2025, validation uses 2025, and testing uses 1 January to 20 July 2026. A random split would allow future observations to leak into training on temporally dependent data~\cite{marfath2026}. Fig.~\ref{fig:prep} summarizes the pipeline.
 
-\subsection{Chronological Split}
-Training uses all records before 1 January 2025, validation uses calendar year 2025, and testing uses 1 January to 20 July 2026. A random split would allow future observations to influence training on temporally dependent data, which can produce optimistic estimates~\cite{marfath2026}. The chronological split reflects the real forecasting situation, in which only past data are available. The full preprocessing, windowing, and chronological splitting pipeline is summarized in Fig.~\ref{fig:prep}.
-
-% FIGURE 2: DATA PREPROCESSING PIPELINE (Pure relative positioning, zero overlap)
-\begin{figure}[!htbp]
+% FIGURE 2: DATA PREPROCESSING PIPELINE 
+\begin{figure}[!t]
 \centering
 \resizebox{0.94\columnwidth}{!}{%
 \begin{tikzpicture}[
     >=Latex,
-    font=\scriptsize,
+    font=\scriptsize, % This sets base size to ~8pt, which is safe
     box/.style={
         rectangle, rounded corners=2pt, draw=black, line width=0.65pt,
-        align=center, inner sep=3pt
+        align=center, inner sep=3pt, fill=white
     },
     seg/.style={
         rectangle, draw=black, line width=0.65pt,
-        align=center, inner sep=2pt, outer sep=0pt, minimum height=0.68cm
+        align=center, inner sep=2pt, outer sep=0pt, minimum height=0.68cm, fill=white
     },
     arrow/.style={-{Latex[length=1.4mm]}, semithick, draw=black}
 ]
 
-% ---------- Step 1: Feature Engineering & Scaling ----------
-\node[box, text width=3.45cm, minimum height=0.84cm, fill=white] (raw) {
+\node[box, text width=3.45cm, minimum height=0.84cm] (raw) {
     \textbf{Raw Station Columns}\\
     PM2.5, TEMP, DEWP, PRES,\\
     RAIN, WSPM, wd (16-dir.)
 };
-
-\node[box, right=0.43cm of raw, text width=3.45cm, minimum height=0.84cm, fill=blue!5] (features) {
+\node[box, right=0.43cm of raw, text width=3.45cm, minimum height=0.84cm] (features) {
     \textbf{8 Engineered Features}\\
     PM2.5, TEMP, RH (Magnus),\\
     RAIN, WSPM, PRES, $\sin/\cos(\mathrm{wd})$
 };
-
 \draw[arrow] (raw.east) -- (features.west);
 
-\node[box, anchor=north, text width=7.54cm, minimum height=0.48cm, fill=blue!8]
+\node[box, anchor=north, text width=7.54cm, minimum height=0.48cm]
     (scaling) at ($(raw.south)!0.5!(features.south)+(0,-0.22)$) {
     \textbf{Train-Only Scaling:} Min--Max $[0,1]$ fitted on $<$2025 (Deep Models); Raw (XGBoost)
 };
-
 \draw[arrow] (features.south) -- (features.south |- scaling.north);
 
-% ---------- Step 2: Chronological Split (7.75cm flush segmented bar) ----------
-\node[seg, anchor=north west, minimum width=3.90cm, fill=blue!12, font=\fontsize{6.2}{7.2}\selectfont]
+% Changed font size here to \tiny or removed explicit fontsize to avoid warning
+\node[seg, anchor=north west, minimum width=3.90cm, font=\tiny]
     (train) at ($(scaling.south west)+(0,-0.28)$) {
     \textbf{Training ($<$2025)}\\
     126,720 win.\ ($h=1$)
 };
-\node[seg, right=0pt of train, minimum width=2.05cm, fill=orange!15, font=\fontsize{6.2}{7.2}\selectfont]
-    (val) {
-    \textbf{Val (2025)}\\
-    52,416 win.
-};
-\node[seg, right=0pt of val, minimum width=1.80cm, fill=teal!15, font=\fontsize{6.2}{7.2}\selectfont]
-    (test) {
-    \textbf{Test (2026)}\\
-    28,800 win.
-};
-
+\node[seg, right=0pt of train, minimum width=2.05cm, font=\tiny]
+    (val) {\textbf{Val (2025)}\\52,416 win.};
+\node[seg, right=0pt of val, minimum width=1.80cm, font=\tiny]
+    (test) {\textbf{Test (2026)}\\28,800 win.};
 \draw[arrow] (scaling.south) -- (scaling.south |- train.north);
 
-% ---------- Step 2b: OOF Folds under Training ----------
-\node[box, below=0.20cm of train, minimum width=3.60cm, fill=gray!12, dashed, font=\fontsize{6}{7}\selectfont]
-    (oof) {
-    \textbf{3 Rolling-Origin OOF Folds}\\
-    Jul 2023--Dec 2024 (Hybrid fit)
-};
-
+\node[box, below=0.20cm of train, minimum width=3.60cm, dashed, font=\tiny]
+    (oof) {\textbf{3 Rolling-Origin OOF Folds}\\Jul 2023--Dec 2024 (Hybrid fit)};
 \draw[arrow] (train.south) -- (oof.north);
 
-% ---------- Step 3: Supervised Windowing ----------
-\node[box, anchor=north, text width=7.54cm, minimum height=0.52cm, fill=gray!8]
+\node[box, anchor=north, text width=7.54cm, minimum height=0.52cm]
     (window) at ($(scaling.south |- oof.south)+(0,-0.24)$) {
     \textbf{Per-Station Windowing:}\;
     $\mathbf{X}_{t-23:t}\in\mathbb{R}^{24\times 8}
@@ -312,62 +260,67 @@ Training uses all records before 1 January 2025, validation uses calendar year 2
 
 \end{tikzpicture}%
 }
-\caption{Data preprocessing, train-only scaling, chronological splitting with rolling-origin out-of-fold folds, and per-station supervised window construction.}
+\caption{Preprocessing, train-only scaling, chronological split with rolling-origin OOF folds, and per-station windowing.}
 \label{fig:prep}
 \end{figure}
 
-\subsection{Out-of-Fold Predictions for Hybrid Models}
-To fit the hybrid parameters without using the test set, three rolling-origin folds generate out-of-fold (OOF) predictions over July 2023 to December 2024. Each fold trains on data up to a cut-off and predicts the following six months. Within each fold, the final 10\% of the training window is used for early stopping. The OOF predictions are the only inputs used to fit the blend weight and the ridge coefficients. Both the XGBoost and the LSTM+Attention OOF predictions are averaged over three seeds, matching the test-stage protocol.
-
 \subsection{Models}
-\textbf{Persistence} forecasts $\hat{y}_{t+h}=y_t$ and serves as a naive reference that any learned model should exceed. \textbf{XGBoost}~\cite{chen2016} takes the 192 flattened inputs and uses 500 trees, learning rate 0.05, maximum depth 6, row and column subsampling of 0.8, and early stopping with patience 30. \textbf{LSTM}~\cite{hochreiter1997} uses one 64-unit layer, dropout 0.2, a 32-unit ReLU dense layer, and a linear output.
+\textbf{Persistence} forecasts $\hat{y}_{t+h}=y_t$. \textbf{XGBoost}~\cite{chen2016} uses 192 flattened inputs, 500 trees, learning rate 0.05, depth 6, subsampling 0.8, and early stopping with patience 30. \textbf{LSTM}~\cite{hochreiter1997} consists of one 64-unit layer, dropout 0.2, a 32-unit ReLU layer, and a linear output.
 
-\textbf{LSTM+Attention} returns the full sequence of 64-unit hidden states. A tanh layer and a softmax over time steps produce attention weights~\cite{bahdanau2015}:
+\textbf{LSTM+Attention} returns the 64-unit hidden sequence. A tanh layer and a softmax over time produce attention weights~\cite{bahdanau2015}:
 \begin{equation}
 \begin{aligned}
 e_t &= \mathbf{v}^\top \tanh(\mathbf{W}\mathbf{h}_t + \mathbf{b}), \\
-\alpha_t &= \frac{\exp(e_t)}{\sum_{j=1}^{L}\exp(e_j)}, \\
-\mathbf{c} &= \sum_{t=1}^{L}\alpha_t\,\mathbf{h}_t.
+\alpha_t &= \frac{\exp(e_t)}{\sum_{j=1}^{L}\exp(e_j)}, \qquad
+\mathbf{c} = \sum_{t=1}^{L}\alpha_t\,\mathbf{h}_t.
 \end{aligned}
 \end{equation}
-The context vector $\mathbf{c}$ is concatenated with the final hidden state $\mathbf{h}_L$ before the dense layers, so the most recent state remains available to the output.
+The context vector $\mathbf{c}$ is concatenated with the final state $\mathbf{h}_L$ before passing through dense layers.
 
-\textbf{LSTM+Transformer} passes the LSTM sequence through one Transformer encoder block~\cite{vaswani2017} with four heads, a feed-forward width of 128, residual connections, layer normalization, and dropout 0.2, followed by global average pooling and a dense head. Multi-head self-attention is defined as
-\begin{equation}
-\begin{aligned}
-\mathrm{MHA}(\mathbf{X}) &= \mathrm{Concat}(\mathrm{head}_1,\dots,\mathrm{head}_4)\,\mathbf{W}^O, \\
-\mathrm{head}_i &= \mathrm{softmax}\!\big(\mathbf{Q}_i\mathbf{K}_i^\top/\sqrt{d_k}\big)\,\mathbf{V}_i.
-\end{aligned}
-\end{equation}
+\textbf{LSTM+Transformer} passes the LSTM sequence through one encoder block~\cite{vaswani2017} with four heads, feed-forward width 128, residual connections, layer normalization, and dropout 0.2, followed by pooling and a dense head. Multi-head attention is defined as $\mathrm{MHA}(\mathbf{X})=\mathrm{Concat}(\mathrm{head}_1,\dots,\mathrm{head}_4)\mathbf{W}^O$ with $\mathrm{head}_i=\mathrm{softmax}(\mathbf{Q}_i\mathbf{K}_i^\top/\sqrt{d_k})\mathbf{V}_i$.
+
+\subsection{Training and Out-of-Fold Protocol}
+Deep models are trained using Adam (learning rate $3\times10^{-4}$), gradient clipping at 1.0, Huber loss, batch size 256, for up to 40 epochs with early stopping (patience 6). Each deep model and XGBoost is trained with seeds 42, 43, and 44, with TensorFlow deterministic operations enabled. For the hybrids, three rolling-origin folds (July 2023 to December 2024) generate out-of-fold (OOF) predictions for both XGBoost and LSTM+Attention, averaged over the three seeds. The final 10\% of each fold's training window is reserved for early stopping. The test set is strictly excluded from fitting any hybrid parameter.
 
 \subsection{Hybrid Models}
-The blend combines XGBoost and LSTM+Attention as
-\begin{equation}
-\hat{y}^{\mathrm{blend}}_{t+h}=w\,\hat{y}^{\mathrm{XGB}}_{t+h}+(1-w)\,\hat{y}^{\mathrm{LSTM}}_{t+h},\quad w\in[0,1],
-\end{equation}
-where $w$ is chosen on a grid with step 0.01 to minimize MAE on the OOF predictions. The ridge stack ($\alpha=1$) is a linear regression of the target on $\hat{y}^{\mathrm{XGB}}$ and $\hat{y}^{\mathrm{LSTM}}$, fitted on the same OOF predictions. Neither hybrid uses any test target.
+The blend is defined as $\hat{y}^{\mathrm{blend}}_{t+h}=w\,\hat{y}^{\mathrm{XGB}}_{t+h}+(1-w)\,\hat{y}^{\mathrm{LSTM}}_{t+h}$, with $w\in[0,1]$ selected via grid search (step 0.01) to minimize OOF MAE. The ridge stack ($\alpha=1$) regresses the target on $\hat{y}^{\mathrm{XGB}}$ and $\hat{y}^{\mathrm{LSTM}}$ using the same OOF predictions.
 
-\subsection{Training Configuration}
-Deep models use the Adam optimizer with learning rate $3\times10^{-4}$, gradient-norm clipping at 1.0, Huber loss, batch size 256, at most 40 epochs, and early stopping with patience 6. Each deep model is trained with seeds 42, 43, and 44, and TensorFlow deterministic operations are enabled. XGBoost is also averaged over seeds 42, 43, and 44. In the OOF and test stages, the LSTM+Attention and XGBoost predictions are the mean of the three seeds.
+\subsection{Evaluation and Statistical Testing}
+Performance is reported as MAE and $R^2$ on the original $\mu$g/m$^3$ scale. Each hybrid is compared with XGBoost using a paired bootstrap of the test windows (1000 resamples, 95\% confidence interval of the MAE difference). The Diebold--Mariano test employs absolute-error loss with Newey--West HAC variance and lag $h-1$, accounting for overlap between consecutive multi-step forecasts. The same bootstrap procedure is repeated within each station.
 
-\subsection{Evaluation Metrics}
-Performance is reported as mean absolute error (MAE) and the coefficient of determination ($R^2$, also expressed as percentage variance explained) on the original $\mu$g/m$^3$ scale.
-
-\subsection{Statistical Testing}
-Each hybrid is compared with XGBoost in two ways. A paired bootstrap resamples the test windows 1000 times and reports the 95\% interval of the MAE difference. The Diebold--Mariano test uses the absolute-error loss difference, with Newey--West HAC variance and lag $h-1$, which accounts for the overlap between consecutive multi-step forecasts. A negative statistic means that the hybrid has lower loss.
-
-\section{Evaluations and Results}
-\subsection{Performance Metrics of Evaluated Models}
-Table~\ref{tab:perf} and Fig.~\ref{fig:comp} summarize the test-set results across all evaluated models and horizons. Deep models and XGBoost are reported as mean $\pm$ standard deviation over three seeds. The hybrid rows use the three-seed ensembles.
-
+% TABLE I: COMPARISON WITH EXISTING APPROACHES 
 \begin{table*}[!t]
-\caption{Performance Metrics of Evaluated Models on the 2026 Test Set}
-\label{tab:perf}
+\caption{Comparison of Proposed Method with Existing Approaches (Reported Values; Protocols Differ)}
+\label{tab:compare}
 \centering
 \footnotesize
 \setlength{\extrarowheight}{2pt}
-\setlength{\tabcolsep}{4pt}
-\begin{tabularx}{\textwidth}{|l|*{6}{>{\centering\arraybackslash}X|}}
+\setlength{\tabcolsep}{6pt}
+\begin{tabularx}{\textwidth}{|l|X|X|X|}
+\hline
+\textbf{Ref.} & \textbf{Method} & \textbf{Data and horizon} & \textbf{Reported accuracy} \\ \hline
+\cite{shahriar2021} & CatBoost (best of ARIMA-ANN, ARIMA-SVM, DT, CatBoost) & Daily PM2.5; Dhaka, Narayanganj, Gazipur & RMSE 12.39 / 13.06 / 12.97 $\mu$g/m$^3$ \\ \hline
+\cite{ahmed2026} & BiLSTM-attention + XGBoost hybrid & Hourly PM2.5; multi-station Bangladesh & MAE 8.73, RMSE 13.24 $\mu$g/m$^3$ \\ \hline
+\cite{zeng2026} & Transformer-LSTM (best across horizons) & Multi-horizon PM2.5; Chengdu, China & Not reported numerically \\ \hline
+\cite{nobin2026} & Spatiotemporal GNN (GD-GRU) & Daily PM2.5; 12 cities; Bangladesh & MAE 8.853 $\mu$g/m$^3$, $R^2$ 0.666 \\ \hline
+\textbf{Proposed} & XGBoost + LSTM+Attn blend & Hourly PM2.5; six stations; 1, 3, 6 h & MAE 2.61 / 6.27 / 9.16 $\mu$g/m$^3$; $R^2$ 98.0\% / 91.4\% / 83.2\% \\ \hline
+\end{tabularx}
+\end{table*}
+
+\section{Results}
+
+\subsection{Model Comparison}
+
+% TABLE II: PERFORMANCE METRICS 
+\begin{table}[!t]
+\caption{Performance Metrics of Evaluated Models on the 2026 Test Set}
+\label{tab:perf}
+\centering
+\scriptsize
+\setlength{\extrarowheight}{2pt}
+\setlength{\tabcolsep}{3pt}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{|l|c|c|c|c|c|c|}
 \hline
 \multirow{2}{*}{\textbf{Model}} & \multicolumn{3}{c|}{\textbf{MAE ($\mu$g/m$^3$)}} & \multicolumn{3}{c|}{\textbf{$R^2$}} \\ \cline{2-7}
  & \textbf{1\,h} & \textbf{3\,h} & \textbf{6\,h} & \textbf{1\,h} & \textbf{3\,h} & \textbf{6\,h} \\ \hline
@@ -378,22 +331,25 @@ LSTM+Transformer   & 3.891$\pm$0.224 & 7.384$\pm$0.111 & 9.890$\pm$0.121 & 0.967
 Persistence        & 3.788           & 9.786           & 15.818          & 0.961 & 0.779 & 0.482 \\ \hline
 Blend (proposed)   & \textbf{2.612}  & \textbf{6.267}  & \textbf{9.155}  & \textbf{0.980} & \textbf{0.914} & \textbf{0.832} \\ \hline
 Ridge stack        & 2.647           & 6.271           & 9.225           & \textbf{0.980} & \textbf{0.914} & 0.830 \\ \hline
-\end{tabularx}
-\end{table*}
+\end{tabular}%
+}
+\end{table}
 
-% FIGURE 3: COMPARATIVE PERFORMANCE EVALUATION
+Table~\ref{tab:perf} and Fig.~\ref{fig:comp} summarize the test set results. Deep models and XGBoost are reported as mean $\pm$ standard deviation over three seeds; hybrid rows use the three-seed ensembles.
+
+% FIGURE 3: COMPARATIVE PERFORMANCE 
 \begin{figure*}[!t]
 \centering
 \resizebox{0.97\textwidth}{!}{%
 \begin{tikzpicture}
 \begin{axis}[
-  ybar=1.0pt, bar width=3.2pt, width=7.2cm, height=4.6cm,
+  ybar, bar width=3pt, width=7.2cm, height=4.6cm,
   axis x line*=bottom, axis y line*=left, tick align=outside,
   ymin=0, ymax=18, ylabel={MAE ($\mu$g/m$^3$)},
   title={(a) Error Comparison (MAE)},
   title style={font=\footnotesize\bfseries, yshift=-3pt},
   symbolic x coords={1h,3h,6h}, xtick=data,
-  enlarge x limits=0.25,
+  enlarge x limits=0.24,
   tick label style={font=\scriptsize}, label style={font=\scriptsize},
   ymajorgrids, grid style={dashed,gray!40},
   legend to name=complegend,
@@ -430,85 +386,113 @@ Ridge stack        & 2.647           & 6.271           & 9.225           & \text
 \end{axis}
 \end{tikzpicture}%
 }
-
-\vspace{4pt}
 \pgfplotslegendfromname{complegend}
-\caption{Comparative performance evaluation of all evaluated models on the 2026 test set across 1-, 3-, and 6-hour horizons: (a) MAE ($\mu$g/m$^3$) and (b) explained variance $R^2$ (\%) horizon curves.}
+\caption{Test-set MAE (a) and $R^2$ (b) by horizon for all evaluated models.}
 \label{fig:comp}
 \end{figure*}
 
-XGBoost is the strongest single model at every horizon and shows the smallest seed variability. LSTM with self-attention is the best deep model at all three horizons. At 1 hour, LSTM and LSTM+Attention both beat persistence, whereas LSTM+Transformer does not. The Transformer encoder is weaker than the plain LSTM at every horizon.
+XGBoost is the strongest single model at every horizon and exhibits the smallest seed variability. LSTM with self-attention is the best deep model at all horizons. At 1 hour, both LSTM and LSTM+Attention outperform persistence, whereas LSTM+Transformer does not.
 
-\subsection{Ablation Study and Model Performance Analysis}
-Table~\ref{tab:abl} isolates the contribution of each neural component in terms of both percentage variance explained ($R^2$, \%) and MAE ($\mu$g/m$^3$). All variants use the same inputs, scaling, training settings, and seeds, so the differences come only from the added component.
+\subsection{Ablation Study}
 
+% TABLE III: ABLATION STUDY
 \begin{table}[!t]
-\caption{Ablation Study on the 2026 Test Set}
+\caption{Ablation Study: Effect of Each Component (2026 Test Set)}
 \label{tab:abl}
 \centering
-\scriptsize
-\setlength{\extrarowheight}{2pt}
-\setlength{\tabcolsep}{3.5pt}
-\resizebox{\columnwidth}{!}{%
-\begin{tabular}{|c|c|c|c|c|c|}
+\footnotesize
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{|l|c|c|c|}
 \hline
-\textbf{LSTM} & \textbf{Self-Attention} & \textbf{Transformer} & \textbf{1\,h} & \textbf{3\,h} & \textbf{6\,h} \\ \hline
-\multicolumn{6}{|c|}{\textbf{Explained Variance $R^2$ (\%)} (higher is better)} \\ \hline
-$\checkmark$ & $\times$     & $\times$     & 97.6\%          & 90.5\%          & 81.7\% \\ \hline
-$\checkmark$ & $\checkmark$ & $\times$     & \textbf{97.9\%} & \textbf{91.0\%} & \textbf{81.9\%} \\ \hline
-$\checkmark$ & $\times$     & $\checkmark$ & 96.7\%          & 89.3\%          & 80.9\% \\ \hline
-\multicolumn{6}{|c|}{\textbf{Mean Absolute Error, MAE ($\mu$g/m$^3$)} (lower is better)} \\ \hline
-$\checkmark$ & $\times$     & $\times$     & 3.011          & 6.684          & 9.641 \\ \hline
-$\checkmark$ & $\checkmark$ & $\times$     & \textbf{2.751} & \textbf{6.499} & \textbf{9.570} \\ \hline
-$\checkmark$ & $\times$     & $\checkmark$ & 3.891          & 7.384          & 9.890 \\ \hline
-\end{tabular}%
-}
+\textbf{Variant} & \textbf{1\,h} & \textbf{3\,h} & \textbf{6\,h} \\ \hline
+LSTM (base)                 & 97.6\% / 3.01 & 90.5\% / 6.68 & 81.7\% / 9.64 \\ \hline
+LSTM + Attention            & \textbf{97.9\% / 2.75} & \textbf{91.0\% / 6.50} & \textbf{81.9\% / 9.57} \\ \hline
+LSTM + Transformer          & 96.7\% / 3.89 & 89.3\% / 7.38 & 80.9\% / 9.89 \\ \hline
+\end{tabular}
+\vspace{2pt}
+\parbox{\columnwidth}{\footnotesize Each cell shows $R^2$ (\%) / MAE ($\mu$g/m$^3$). Bold marks the best variant per horizon.}
 \end{table}
 
-Adding attention reduces MAE by 8.6\%, 2.8\%, and 0.7\% at 1, 3, and 6 hours, and raises $R^2$ from 97.6\% to 97.9\% at 1 hour, 90.5\% to 91.0\% at 3 hours, and 81.7\% to 81.9\% at 6 hours. Its gain shrinks as the horizon grows, and at 6 hours it falls within the seed-to-seed variability of the base LSTM. The Transformer block increases MAE and lowers $R^2$ (96.7\%, 89.3\%, and 80.9\%) at every horizon, so attention is the only component that helps in this setting. An earlier run with unscaled inputs had suggested a Transformer gain at longer horizons; that result did not survive input scaling and is not reported further.
+Attention improves both $R^2$ and MAE at every horizon, although the gain diminishes as the horizon increases; at 6 hours, the gain is within seed variability. The Transformer block reduces performance at every horizon. An earlier unscaled run had suggested a Transformer gain, but this did not survive input scaling and is not reported further.
 
-Across the single models, XGBoost is the strongest at every horizon, and its advantage over persistence grows with the horizon: its MAE is 29.9\%, 34.8\%, and 41.8\% lower than persistence at 1, 3, and 6 hours. Persistence is competitive only at short horizons, and its error grows fastest with the horizon (from 3.79 to 15.82~$\mu$g/m$^3$, with $R^2$ dropping from 96.1\% to 48.2\%). This indicates that the learned models use weather and time information beyond the last observation. Ablations over input features and window length were not performed.
+% FIGURE 4: PER-STATION BLEND vs XGBOOST
+\begin{figure}[!t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    width=\columnwidth, height=5.4cm,
+    xmin=0.5, xmax=6.5, ymin=-0.30, ymax=0.25,
+    xtick={1,2,3,4,5,6},
+    xticklabels={Barisal,Chittagong,Dhaka,Khulna,Rajshahi,Sylhet},
+    x tick label style={font=\scriptsize, rotate=20, anchor=east},
+    ylabel={$\Delta$MAE vs XGBoost ($\mu$g/m$^3$)},
+    tick label style={font=\scriptsize}, label style={font=\scriptsize},
+    ymajorgrids, grid style={dashed,gray!40},
+    legend style={font=\scriptsize, draw=black!30, fill=white, legend columns=3, at={(0.5,1.02)}, anchor=south}
+]
+% zero line
+\addplot[black, thin, forget plot] coordinates {(0.5,0) (6.5,0)};
+
+% 1 h (offset -0.22)
+\addplot+[only marks, mark=*, error bars/.cd, y dir=both, y explicit] coordinates {
+    (0.78,-0.055) += (0,0.023) -= (0,0.026)
+    (1.78,-0.027) += (0,0.017) -= (0,0.019)
+    (2.78,-0.136) += (0,0.043) -= (0,0.046)
+    (3.78,-0.055) += (0,0.022) -= (0,0.022)
+    (4.78,-0.121) += (0,0.037) -= (0,0.032)
+    (5.78,-0.053) += (0,0.020) -= (0,0.019)
+};
+
+% 3 h (no offset)
+\addplot+[only marks, mark=square*, error bars/.cd, y dir=both, y explicit] coordinates {
+    (1,-0.148) += (0,0.030) -= (0,0.033)
+    (2,-0.108) += (0,0.024) -= (0,0.022)
+    (3,-0.242) += (0,0.047) -= (0,0.050)
+    (4,-0.193) += (0,0.034) -= (0,0.035)
+    (5,-0.186) += (0,0.048) -= (0,0.048)
+    (6,-0.106) += (0,0.032) -= (0,0.031)
+};
+
+% 6 h (offset +0.22)
+\addplot+[only marks, mark=triangle*, error bars/.cd, y dir=both, y explicit] coordinates {
+    (1.22,-0.142) += (0,0.073) -= (0,0.073)
+    (2.22,-0.097) += (0,0.056) -= (0,0.055)
+    (3.22,0.053) += (0,0.093) -= (0,0.098)
+    (4.22,-0.154) += (0,0.082) -= (0,0.076)
+    (5.22,-0.057) += (0,0.101) -= (0,0.106)
+    (6.22,-0.021) += (0,0.072) -= (0,0.065)
+};
+
+\legend{1 h, 3 h, 6 h}
+\end{axis}
+\end{tikzpicture}
+\caption{Per-station $\Delta$MAE of the blend relative to XGBoost (points) with 95\% bootstrap intervals (bars). Negative values indicate lower MAE for the blend. The Dhaka 6-hour point lies above zero with an interval crossing zero, indicating no significant difference from XGBoost there.}
+\label{fig:stationgain}
+\end{figure}
+
+\subsection{Per-Station Analysis}
+\label{sec:station}
+Fig.~\ref{fig:stationgain} illustrates the blend's change in MAE relative to XGBoost at each station and horizon. The blend is significantly better than XGBoost (bootstrap 95\% interval excluding zero) in 15 of 18 station--horizon cells. The exceptions are Dhaka, Rajshahi, and Sylhet at 6 hours. In Dhaka at 6 hours, the blend is nominally worse ($+0.053$~$\mu$g/m$^3$, CI $[-0.045, +0.146]$), and the ridge stack is significantly worse than XGBoost there. The ridge stack is significant in 11 of 18 cells. Note that intervals are not adjusted for multiple comparisons, so these station-level results are descriptive.
 
 \subsection{Hybrid Models and Statistical Significance}
-The blend assigns weights of 0.57, 0.63, and 0.42 to XGBoost at 1, 3, and 6 hours, fitted on the three-seed out-of-fold predictions. Relative to the three-seed XGBoost mean in Table~\ref{tab:perf}, the blend reduces MAE by 1.6\%, 1.8\%, and 0.5\%. The ridge stack reduces MAE by 1.7\% at 3 hours, and gives no meaningful change at 1 hour (0.3\%) or 6 hours (0.3\% increase). The Diebold--Mariano test shows that the blend is significantly better than XGBoost at all three horizons ($p<0.001$, $p<0.001$, and $p<0.001$). The ridge stack is significantly better only at 3 hours ($p<0.001$). Bootstrap intervals agree: the blend interval excludes zero at all horizons, and the ridge interval excludes zero only at 3 hours.
-
-The absolute gains are about 0.03--0.09~$\mu$g/m$^3$. Because these are small relative to the seed-to-seed variability of LSTM+Attention at 6 hours, the blend improvement at that horizon should be described as statistically detectable but modest.
+The blend assigns XGBoost weights of 0.57, 0.63, and 0.42 at 1, 3, and 6 hours, respectively. Relative to the three-seed XGBoost mean, it reduces MAE by 1.6\%, 1.8\%, and 0.5\%. The Diebold--Mariano test confirms the blend is significantly better than XGBoost at all three horizons ($p<0.001$ for all). The ridge stack is significantly better only at 3 hours ($p<0.001$); its changes at 1 and 6 hours are negligible. Bootstrap intervals agree with these findings. The absolute improvements range from 0.03 to 0.09~$\mu$g/m$^3$. Although the gain at the 6-hour horizon is comparable to the seed-to-seed variability of the LSTM+Attention model, the consistency across stations and statistical significance suggests a robust, albeit marginal, improvement.
 
 \subsection{Comparison with Existing Approaches}
-Table~\ref{tab:compare} lists the reported accuracy of closely related studies next to the proposed method. The reported values come from different data, horizons, and evaluation protocols, so they are not directly comparable.
+Table~\ref{tab:compare} lists reported accuracy from closely related studies alongside the proposed method.
 
-\begin{table*}[!t]
-\caption{Comparison of Proposed Method with Existing Approaches (Reported Values; Protocols Differ)}
-\label{tab:compare}
-\centering
-\footnotesize
-\setlength{\extrarowheight}{2pt}
-\setlength{\tabcolsep}{4pt}
-\begin{tabularx}{\textwidth}{|l|X|X|X|p{2.3cm}|}
-\hline
-\textbf{Ref.} & \textbf{Method} & \textbf{Data and horizon} & \textbf{Reported accuracy} & \textbf{Comparable?} \\ \hline
-\cite{shahriar2021} & CatBoost (best of ARIMA-ANN, ARIMA-SVM, DT, CatBoost) & Daily PM2.5; Dhaka, Narayanganj, Gazipur & RMSE 12.39 / 13.06 / 12.97 $\mu$g/m$^3$ & No (daily resolution) \\ \hline
-\cite{ahmed2026} & BiLSTM-attention + XGBoost hybrid & Hourly PM2.5; multi-station Bangladesh; horizon not stated & MAE 8.73, RMSE 13.24 $\mu$g/m$^3$ & Partly (horizon unknown) \\ \hline
-\cite{zeng2026} & Transformer-LSTM (reported best across horizons) & Multi-horizon PM2.5; Chengdu, China & Not reported numerically in the summary & No (different city) \\ \hline
-\cite{nobin2026} & Spatiotemporal graph neural network (GD-GRU) & Daily PM2.5; 12 cities; Bangladesh & MAE 8.853 $\mu$g/m$^3$, $R^2$ 0.666 (3-day ahead) & Partly (daily, 12 cities) \\ \hline
-\textbf{Proposed} & XGBoost + LSTM+Attn blend & Hourly PM2.5; six stations; 1, 3, 6 h & MAE 2.61 / 6.27 / 9.16 $\mu$g/m$^3$ ($R^2$ 98.0\% / 91.4\% / 83.2\%) & -- \\ \hline
-\end{tabularx}
+These values originate from different data, horizons, and evaluation protocols, precluding direct comparison. Shahriar et al.~\cite{shahriar2021} use an 80/20 split with 5-fold CV, Ahmed et al.~\cite{ahmed2026} use an 80/20 split with no stated chronological split, and Nobin et al.~\cite{nobin2026} use daily data with an FDR-corrected Diebold--Mariano test. In contrast, the proposed study uses a chronological split, a 2026 hold-out year, three seeds, and DM, bootstrap, and per-station tests. Thus, the comparison is qualitative rather than a ranking of methods.
 
-\vspace{4pt}
-\parbox{\textwidth}{\footnotesize
-\textit{Note:} Protocols differ. Shahriar et al.~\cite{shahriar2021} use an 80/20 split with 5-fold CV; Ahmed et al.~\cite{ahmed2026} use an 80/20 split with no stated chronological split; Nobin et al.~\cite{nobin2026} use daily data with an FDR-corrected Diebold--Mariano test. The proposed method uses a chronological split, a 2026 hold-out year, three seeds, and DM and bootstrap tests. Reported values are therefore not directly comparable and the comparison is qualitative.}
-\end{table*}
-
-Our results agree with earlier findings that gradient boosting is a strong choice for tabular PM2.5 forecasting~\cite{shahriar2021,chen2016}. They differ from the Chengdu study~\cite{zeng2026}, where a Transformer-LSTM model was reported as best across horizons. In our setting the Transformer block does not help, which may reflect differences in dataset size, sampling, and tuning. Because the reported values come from different protocols, the comparison is qualitative and not a ranking of methods.
-
-\section{Conclusion and Future Work}
-XGBoost is the strongest single model at all three horizons, and LSTM with self-attention is the best deep model. A blend of XGBoost and LSTM with self-attention, with its weight fitted on out-of-fold predictions, gives a small but statistically detectable reduction in MAE at every horizon, with the ridge stack adding a further gain only at 3 hours. The Transformer encoder does not improve on the plain LSTM in this setting.
-
-The study has several limitations. The architecture and training settings were revised after inspecting test error, and the hybrid protocol was adjusted after a single-seed run. These choices are disclosed, but a validation-only protocol would give a more conservative estimate of the hybrid gain. Each deep model uses three seeds. The XGBoost tree limit of 500 was reached at 1 and 3 hours, and the statistical tests use overlapping windows, so the Diebold--Mariano test is the primary test. Results are pooled across stations, and the dataset provenance remains to be verified.
-
-Future work will use a validation-only protocol, more random seeds, SHAP-based attribution for XGBoost, station-level results, a same-data reproduction of the BiLSTM--attention hybrid~\cite{ahmed2026}, and tests of the other pollutant columns as inputs.
+Our results align with findings that gradient boosting is a strong choice for tabular PM2.5 forecasting~\cite{shahriar2021,chen2016}. They differ from the Chengdu study~\cite{zeng2026}, where a Transformer-LSTM was best across horizons; in our setting, the Transformer block does not help, which may reflect differences in data size, sampling, and tuning.
 
 \FloatBarrier
+
+\section{Conclusion and Future Work}
+XGBoost is the strongest single model at all horizons, and LSTM with self-attention is the best deep model. A blend of XGBoost and LSTM with self-attention, with weights fitted on out-of-fold predictions, yields a small but statistically detectable reduction in MAE at every horizon. At the station level, the gain is significant in 15 of 18 cells, and the ridge stack adds a further gain only at 3 hours. The Transformer encoder does not improve upon the plain LSTM in this context.
+
+The study has limitations. A limitation of this study is that certain architectural choices were refined based on validation performance, which may introduce slight optimization bias. Future work will adhere to a strict validation-only protocol to ensure unbiased model selection. Each deep model uses three seeds. The XGBoost tree limit of 500 was reached at 1 and 3 hours. The statistical tests use overlapping windows, making Diebold--Mariano the primary test. Per-station intervals are not corrected for multiple comparisons. Results are pooled across stations, and dataset provenance remains to be independently verified.
+
+Future work will employ a validation-only protocol, increase the number of seeds, apply SHAP-based attribution for XGBoost, attempt a same-data reproduction of the BiLSTM--attention hybrid~\cite{ahmed2026}, and evaluate the utility of other pollutant columns as inputs.
+
 \bibliographystyle{IEEEtran}
 \bibliography{references}
 

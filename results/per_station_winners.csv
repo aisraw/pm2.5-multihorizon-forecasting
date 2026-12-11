@@ -1,0 +1,19 @@
+station,h,best_model,best_MAE
+Barisal,1,Blend,2.185
+Barisal,3,Ridge stack,5.292
+Barisal,6,Blend,7.841
+Chittagong,1,Blend,1.503
+Chittagong,3,Ridge stack,3.674
+Chittagong,6,Blend,5.827
+Dhaka,1,Blend,3.088
+Dhaka,3,Blend,7.155
+Dhaka,6,Blend,10.489
+Khulna,1,Blend,2.422
+Khulna,3,Ridge stack,5.926
+Khulna,6,Blend,8.579
+Rajshahi,1,Ridge stack,3.806
+Rajshahi,3,Blend,9.363
+Rajshahi,6,Blend,13.44
+Sylhet,1,Blend,2.675
+Sylhet,3,Blend,6.162
+Sylhet,6,Ridge stack,8.823
