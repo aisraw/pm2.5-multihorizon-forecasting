@@ -5,4 +5,4 @@ data/
 __pycache__/
 .ipynb_checkpoints/
 .DS_Store
-.venv/
+.venv/results_3seed_backup/
