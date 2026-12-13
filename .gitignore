@@ -6,3 +6,5 @@ __pycache__/
 .ipynb_checkpoints/
 .DS_Store
 .venv/results_3seed_backup/
+.venv/
+results_3seed_backup/
