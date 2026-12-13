@@ -10,7 +10,7 @@ from src.models import (make_windows, build_lstm, build_lstm_attn,
 FEATS = ["pm25", "temp", "RH", "rain", "wind", "pressure", "wd_sin", "wd_cos"]
 LOOKBACK = 24
 HORIZONS = [1, 3, 6]
-SEEDS = [42, 43, 44]
+SEEDS = [42, 43, 44, 45, 46]
 ARCH = {"LSTM": build_lstm, "LSTM+Attn": build_lstm_attn,
         "LSTM+Transformer": build_lstm_transformer}
 OUT = "results/deep_scaled_seeds.csv"
