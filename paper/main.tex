@@ -291,7 +291,7 @@ Performance is reported as MAE and $R^2$ on the original $\mu$g/m$^3$ scale. Eac
 \subsection{Model Comparison}
 Table~\ref{tab:perf} and Fig.~\ref{fig:comp} summarize the test set results. XGBoost exhibits the smallest seed variability. At 6 hours, LSTM and LSTM+Attention differ by only 0.07~$\mu$g/m$^3$, which is within the seed variability of both models, making them indistinguishable in this experiment. At 1 hour, both LSTM and LSTM+Attention outperform persistence, whereas LSTM+Transformer does not.
 
-% TABLE I: PERFORMANCE (placed directly after its text)
+% TABLE I: PERFORMANCE
 \begin{table}[!t]
 \caption{Performance Metrics of Evaluated Models on the 2026 Test Set}
 \label{tab:perf}
@@ -304,17 +304,17 @@ Table~\ref{tab:perf} and Fig.~\ref{fig:comp} summarize the test set results. XGB
 \hline
 \multirow{2}{*}{\textbf{Model}} & \multicolumn{3}{c|}{\textbf{MAE ($\mu$g/m$^3$)}} & \multicolumn{3}{c|}{\textbf{$R^2$}} \\ \cline{2-7}
  & \textbf{1\,h} & \textbf{3\,h} & \textbf{6\,h} & \textbf{1\,h} & \textbf{3\,h} & \textbf{6\,h} \\ \hline
-XGBoost$^a$        & 2.655$\pm$0.003 & 6.380$\pm$0.004 & 9.198$\pm$0.018 & 0.978 & 0.911 & 0.829 \\ \hline
+XGBoost            & 2.655$\pm$0.003 & 6.380$\pm$0.004 & 9.198$\pm$0.018 & 0.978 & 0.911 & 0.829 \\ \hline
 LSTM               & 3.00$\pm$0.37 & 6.74$\pm$0.11 & 9.54$\pm$0.10 & 0.976$\pm$0.004 & 0.904$\pm$0.003 & 0.819$\pm$0.004 \\ \hline
 LSTM+Attn          & 2.76$\pm$0.04 & 6.39$\pm$0.11 & 9.61$\pm$0.15 & 0.979$\pm$0.000 & 0.912$\pm$0.002 & 0.818$\pm$0.006 \\ \hline
 LSTM+Transformer   & 4.11$\pm$0.64 & 7.20$\pm$0.27 & 9.95$\pm$0.14 & 0.965$\pm$0.011 & 0.894$\pm$0.007 & 0.807$\pm$0.003 \\ \hline
 Persistence        & 3.788 & 9.786 & 15.818 & 0.961 & 0.779 & 0.482 \\ \hline
-Blend (proposed)$^b$ & \textbf{2.607} & \textbf{6.237} & \textbf{9.151} & \textbf{0.980} & \textbf{0.915} & \textbf{0.832} \\ \hline
-Ridge stack$^b$    & 2.633 & 6.233 & 9.219 & 0.980 & 0.915 & 0.830 \\ \hline
+Blend (proposed)   & \textbf{2.607} & \textbf{6.237} & \textbf{9.151} & \textbf{0.980} & \textbf{0.915} & \textbf{0.832} \\ \hline
+Ridge stack        & 2.633 & 6.233 & 9.219 & 0.980 & 0.915 & 0.830 \\ \hline
 \end{tabular}%
 }
 \vspace{2pt}
-\parbox{\columnwidth}{\scriptsize $^a$Three seeds (42--44). Deep models: five seeds (42--46), mean $\pm$ standard deviation. $^b$Hybrid rows come from the hybrid pipeline, using XGBoost and LSTM+Attention predictions over seeds 42--44; the blend and ridge therefore differ slightly from the five-seed LSTM+Attn row.}
+\parbox{\columnwidth}{\scriptsize XGBoost: three seeds (42--44). Deep models: five seeds (42--46), mean $\pm$ standard deviation. Hybrid rows come from the hybrid pipeline, using XGBoost and LSTM+Attention predictions over seeds 42--44; the blend and ridge therefore differ slightly from the five-seed LSTM+Attn row.}
 \end{table}
 
 % FIGURE 3: COMPARATIVE PERFORMANCE
@@ -450,9 +450,9 @@ Attention improves both $R^2$ and MAE at 1 and 3 hours, reducing MAE by 8.0\% an
 Fig.~\ref{fig:stationgain} illustrates the blend's change in MAE relative to XGBoost at each city and horizon. The blend is significantly better than XGBoost (bootstrap 95\% interval excluding zero) in 16 of 18 city--horizon cells. The two exceptions are Dhaka and Sylhet at 6 hours, where the blend is slightly better in point estimate ($-0.013$ and $-0.073$~$\mu$g/m$^3$) but the intervals cross zero. The ridge stack is significant in 10 of 18 cells and is significantly worse than XGBoost at Dhaka 6 hours ($+0.11$~$\mu$g/m$^3$, CI $[+0.01, +0.21]$). Note that intervals are not adjusted for multiple comparisons, so these city-level results are descriptive.
 
 \subsection{Hybrid Models and Statistical Significance}
-The blend assigns XGBoost weights of 0.58, 0.63, and 0.42 at 1, 3, and 6 hours, respectively. Relative to the XGBoost mean, the blend reduces MAE by 1.8\%, 2.2\%, and 0.5\%, corresponding to an absolute gain of 0.05--0.14~$\mu$g/m$^3$. The Diebold--Mariano test confirms the blend is significantly better than XGBoost at all three horizons ($p<0.001$ at 1 and 3 hours; $p=0.012$ at 6 hours). The bootstrap intervals for the blend exclude zero at all horizons: $[-0.071,-0.047]$, $[-0.170,-0.140]$, and $[-0.085,-0.016]$ µg/m$^3$.
+The blend assigns XGBoost weights of 0.58, 0.63, and 0.42 at 1, 3, and 6 hours, respectively. Relative to the XGBoost mean, the blend reduces MAE by 1.8\%, 2.2\%, and 0.5\%, corresponding to an absolute gain of 0.05--0.14~$\mu$g/m$^3$. The Diebold--Mariano test confirms the blend is significantly better than XGBoost at all three horizons ($p<0.001$ at 1 and 3 hours; $p=0.012$ at 6 hours). The bootstrap intervals for the blend exclude zero at all horizons: $[-0.071,-0.047]$, $[-0.170,-0.140]$, and $[-0.085,-0.016]$~$\mu$g/m$^3$.
 
-The ridge stack reduces MAE by 0.8\% and 2.3\% at 1 and 3 hours but is slightly worse than XGBoost at 6 hours (+0.02~µg/m$^3$). It is significant at 3 hours under both tests ($p<0.001$). At 1 hour, the bootstrap interval excludes zero ($[-0.059,-0.026]$) while the DM test does not ($p=0.30$), indicating a borderline result. At 6 hours, neither test finds a significant difference ($p=0.76$).
+The ridge stack reduces MAE by 0.8\% and 2.3\% at 1 and 3 hours but is slightly worse than XGBoost at 6 hours ($+0.02$~$\mu$g/m$^3$). It is significant at 3 hours under both tests ($p<0.001$). At 1 hour, the bootstrap interval excludes zero ($[-0.059,-0.026]$) while the DM test does not ($p=0.30$), indicating a borderline result. At 6 hours, neither test finds a significant difference ($p=0.76$).
 
 \subsection{Threshold Exceedance}
 For early-warning applications, we also evaluate binary exceedance of the 55~$\mu$g/m$^3$ unhealthy level (Table~\ref{tab:threshold}). Exceedance occurs in approximately 35\% of test windows, and every model exceeds the naive always-positive baseline (F1 $\approx$ 0.52) by a wide margin. Among XGBoost, the blend, and the ridge stack, F1 differs by at most 0.01 at each horizon; these differences were not tested for significance. Accuracy is not reported as it is not informative given the 35\% base rate.
@@ -508,7 +508,7 @@ Our results align with findings that gradient boosting is a strong choice for ta
 \section{Conclusion and Future Work}
 XGBoost is the strongest single model at all horizons, and LSTM with self-attention is the best deep model at 1 and 3 hours. The blend yields a small but statistically detectable MAE reduction at every horizon, significant at the city level in 16 of 18 cells. The ridge stack adds a gain at 3 hours under both tests; at 1 hour the gain is borderline, and at 6 hours it is not better than XGBoost. The Transformer encoder does not improve upon the plain LSTM at any horizon.
 
-The study has limitations. Architecture and training settings were refined after inspecting test error, and the hybrid protocol was adjusted after a single-seed run; these choices are disclosed, but a strict validation-only protocol would provide a more conservative estimate. XGBoost uses three seeds and deep models use five. The data are model-derived rather than station measurements, so performance on observed monitor data remains untested, and per-city and threshold intervals are not corrected for multiple comparisons.
+The study has limitations. Architecture and training settings were refined after inspecting test error, and the hybrid protocol was adjusted after a single-seed run; these choices are disclosed, but a strict validation-only protocol would provide a more conservative estimate. XGBoost uses three seeds and deep models use five. The data are model-derived rather than station measurements, so performance on observed monitor data remains untested, and per-city and threshold intervals are not corrected for multiple comparisons. Because the MAE gain of the blend is small in absolute terms (0.05--0.14~$\mu$g/m$^3$), the practical benefit for operational early warning is likely to be marginal relative to the added pipeline complexity.
 
 Future work will employ a validation-only protocol, evaluate on ground-station measurements, apply SHAP-based attribution for XGBoost, attempt a same-data reproduction of the BiLSTM--attention hybrid~\cite{ahmed2026}, and evaluate the utility of other pollutant columns as inputs.
 
